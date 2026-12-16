@@ -54,6 +54,21 @@
             box-shadow: 0 -8px 24px rgba(0,0,0,.38);
             isolation: isolate;
         }
+        /* Mini player benar-benar solid; tidak memakai glass/blur agar konten tidak tembus. */
+        .solid-mini-player {
+            background: #090b12 !important;
+            background-color: #090b12 !important;
+            background-image: linear-gradient(180deg, #11182a 0%, #090b12 100%) !important;
+            -webkit-backdrop-filter: none !important;
+            backdrop-filter: none !important;
+            border: 1px solid rgba(255,255,255,.16) !important;
+            box-shadow: 0 -8px 30px rgba(0,0,0,.55), 0 8px 24px rgba(0,0,0,.4) !important;
+            isolation: isolate;
+            opacity: 1 !important;
+        }
+        .solid-mini-player > * { position: relative; z-index: 1; }
+        #mini-player { transform: translateZ(0); }
+
         .pro-card {
             background: linear-gradient(145deg, rgba(28, 28, 36, 0.72), rgba(16, 16, 22, 0.92));
             border: 1px solid rgba(255, 255, 255, 0.07);
@@ -142,7 +157,7 @@
                 <button type="button" onclick="openQueueModal()" aria-label="Antrean Putar" class="relative w-8 h-8 rounded-xl bg-white/10 hover:bg-white/15 flex items-center justify-center text-white active:scale-95 transition">
                     <svg class="w-4 h-4" viewBox="0 0 24 24" fill="currentColor"><path d="M3 10h11v2H3zm0-4h11v2H3zm0 8h7v2H3zm13-1v8l6-4z"/></svg>
                 </button>
-                <button type="button" onclick="openChannel('DO Music Indonesia', '@DOMusicID')" class="w-8 h-8 rounded-xl bg-white p-[1.5px] active:scale-95 transition overflow-hidden">
+                <button type="button" onclick="openAccountPanel()" aria-label="Akun dan Login" title="Akun dan Login" class="w-8 h-8 rounded-xl bg-white p-[1.5px] active:scale-95 transition overflow-hidden">
                     <svg class="w-full h-full" viewBox="0 0 200 200" aria-label="Profil D Play">
                         <path d="M36 22 H102 C154 22 184 54 184 100 C184 146 154 178 102 178 H36 C28 178 22 172 22 164 V36 C22 28 28 22 36 22 Z" fill="#071D6B"/>
                         <path d="M118 46 H138 C143 46 146 49 146 54 V112 C146 142 124 162 94 162 C64 162 42 141 42 112 C42 83 64 63 94 63 C103 63 111 65 118 69 V46 Z" fill="#FFFFFF"/>
@@ -161,7 +176,7 @@
     <main id="app-content" class="max-w-7xl mx-auto pb-[155px] min-h-screen"></main>
 
     <!-- Floating Mini Player -->
-    <div id="mini-player" class="fixed bottom-[64px] left-2 right-2 md:left-auto md:right-4 md:w-[420px] z-40 pro-glass border rounded-2xl shadow-2xl overflow-hidden">
+    <div id="mini-player" class="fixed bottom-[calc(58px+8px+env(safe-area-inset-bottom))] left-2 right-2 md:left-auto md:right-4 md:w-[420px] z-40 solid-mini-player rounded-2xl overflow-hidden">
         <div class="w-full h-[3px] bg-white/10 cursor-pointer" onclick="seekAudio(event)">
             <div id="mini-progress" class="h-full bg-gradient-to-r from-[#ff0033] via-rose-500 to-amber-400 w-0 transition-all duration-200"></div>
         </div>
@@ -1699,5 +1714,179 @@
             startRealtimeTicker();
         });
     </script>
+
+    <!-- Supabase Auth: browser memakai publishable key saja; tidak ada service_role di client. -->
+    <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.120.1/dist/umd/supabase.min.js"></script>
+    <script id="DO_MUSIC_SUPABASE_AUTH_V1">
+    (() => {
+      const SUPABASE_URL = "https://quitfmowoeohlhhajbwx.supabase.co";
+      const SUPABASE_PUBLISHABLE_KEY = "sb_publishable_AQ6CN5TJG01RVrXtIHXTWg_IWWAXbQN";
+      let sb = null;
+      let activeUser = null;
+      let activeProfile = null;
+      let activeRole = "user";
+      let authMode = "login";
+      const root = () => document.getElementById("pro-modals-root");
+      const esc = (v) => String(v ?? "").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+      const toast = (m) => typeof showToast === "function" ? showToast(m) : alert(m);
+      function client() {
+        if (sb) return sb;
+        if (!window.supabase?.createClient) throw new Error("Library Supabase belum termuat. Muat ulang halaman.");
+        sb = window.supabase.createClient(SUPABASE_URL, SUPABASE_PUBLISHABLE_KEY, {
+          auth: { persistSession: true, autoRefreshToken: true, detectSessionInUrl: true }
+        });
+        sb.auth.onAuthStateChange((_event, session) => {
+          activeUser = session?.user || null;
+          if (!activeUser) { activeProfile = null; activeRole = "user"; }
+          updateAccountButton();
+        });
+        return sb;
+      }
+      function updateAccountButton() {
+        const b = document.querySelector('button[aria-label="Akun dan Login"]');
+        if (!b) return;
+        b.title = activeUser ? activeUser.email : "Akun dan Login";
+        b.classList.toggle("ring-2", !!activeUser);
+        b.classList.toggle("ring-emerald-400", !!activeUser);
+      }
+      async function loadAccount() {
+        const api = client();
+        const { data: { session }, error } = await api.auth.getSession();
+        if (error) throw error;
+        activeUser = session?.user || null;
+        if (!activeUser) return;
+        const [p, r] = await Promise.all([
+          api.from("profiles").select("username,display_name,avatar_url,bio").eq("user_id", activeUser.id).maybeSingle(),
+          api.from("user_roles").select("role").eq("user_id", activeUser.id).maybeSingle()
+        ]);
+        if (p.error) throw p.error;
+        if (r.error) throw r.error;
+        activeProfile = p.data || {};
+        activeRole = r.data?.role === "admin" ? "admin" : "user";
+      }
+      function showAuthForm(message = "") {
+        const isSignup = authMode === "signup";
+        root().innerHTML = `
+          <div class="fixed inset-0 z-[80] bg-black/85 backdrop-blur-sm flex items-center justify-center p-3" onclick="if(event.target===this) closeProModal()">
+            <section class="w-full max-w-md rounded-3xl border border-white/15 bg-[#0b0e17] shadow-2xl p-5">
+              <div class="flex items-center justify-between mb-5"><div><p class="text-[10px] uppercase tracking-widest text-cyan-300 font-black">DO Music PRO</p><h2 class="text-xl font-black mt-1">${isSignup ? "Buat akun baru" : "Masuk ke akun"}</h2></div><button onclick="closeProModal()" class="w-9 h-9 rounded-full bg-white/10">✕</button></div>
+              ${message ? `<p class="mb-3 text-xs text-amber-300">${esc(message)}</p>` : ""}
+              <form onsubmit="submitDoMusicAuth(event)" class="space-y-3">
+                <label class="block text-xs text-gray-300">Email<input id="do-auth-email" type="email" required autocomplete="email" class="mt-1 w-full rounded-xl bg-white/5 border border-white/15 px-3 py-3 text-sm text-white outline-none focus:border-cyan-400" placeholder="nama@email.com"></label>
+                <label class="block text-xs text-gray-300">Password<input id="do-auth-password" type="password" required minlength="8" autocomplete="${isSignup ? "new-password" : "current-password"}" class="mt-1 w-full rounded-xl bg-white/5 border border-white/15 px-3 py-3 text-sm text-white outline-none focus:border-cyan-400" placeholder="Minimal 8 karakter"></label>
+                <button class="w-full rounded-xl bg-white text-black font-black py-3 text-sm" type="submit">${isSignup ? "Daftar sekarang" : "Login"}</button>
+              </form>
+              <div class="flex justify-between gap-3 mt-4 text-xs"><button onclick="setDoMusicAuthMode('${isSignup ? "login" : "signup"}')" class="text-cyan-300">${isSignup ? "Sudah punya akun? Login" : "Belum punya akun? Daftar"}</button><button onclick="resetDoMusicPassword()" class="text-gray-400">Lupa password?</button></div>
+              <p class="text-[10px] text-gray-500 mt-4 leading-relaxed">Akun dan data profil disimpan di Supabase. Hak admin ditentukan oleh role database, bukan input pengguna.</p>
+            </section>
+          </div>`;
+      }
+      window.setDoMusicAuthMode = (mode) => { authMode = mode === "signup" ? "signup" : "login"; showAuthForm(); };
+      window.submitDoMusicAuth = async (event) => {
+        event.preventDefault();
+        const email = document.getElementById("do-auth-email").value.trim();
+        const password = document.getElementById("do-auth-password").value;
+        const btn = event.submitter; if (btn) { btn.disabled = true; btn.textContent = "Memproses…"; }
+        try {
+          const api = client();
+          if (authMode === "signup") {
+            const { data, error } = await api.auth.signUp({ email, password, options: { emailRedirectTo: location.origin } });
+            if (error) throw error;
+            if (!data.session) { showAuthForm("Pendaftaran diterima. Silakan periksa email untuk konfirmasi akun."); return; }
+          } else {
+            const { error } = await api.auth.signInWithPassword({ email, password });
+            if (error) throw error;
+          }
+          await loadAccount(); renderAccountPanel();
+        } catch (e) { showAuthForm(e.message || "Autentikasi gagal."); }
+      };
+      window.resetDoMusicPassword = async () => {
+        const email = document.getElementById("do-auth-email")?.value?.trim();
+        if (!email) return showAuthForm("Isi alamat email terlebih dahulu, lalu tekan Lupa password.");
+        try {
+          const { error } = await client().auth.resetPasswordForEmail(email, { redirectTo: location.origin });
+          if (error) throw error;
+          showAuthForm("Jika email terdaftar, tautan reset password akan dikirim ke kotak masuk.");
+        } catch (e) { showAuthForm(e.message); }
+      };
+      async function renderAccountPanel() {
+        if (!activeUser) return showAuthForm();
+        const p = activeProfile || {};
+        root().innerHTML = `
+          <div class="fixed inset-0 z-[80] bg-black/85 backdrop-blur-sm flex items-center justify-center p-3" onclick="if(event.target===this) closeProModal()">
+            <section class="w-full max-w-lg max-h-[90vh] overflow-y-auto rounded-3xl border border-white/15 bg-[#0b0e17] shadow-2xl p-5">
+              <div class="flex items-center justify-between mb-5"><div><p class="text-[10px] uppercase tracking-widest text-cyan-300 font-black">AKUN DO MUSIC PRO</p><h2 class="text-xl font-black mt-1">Profil pengguna</h2></div><button onclick="closeProModal()" class="w-9 h-9 rounded-full bg-white/10">✕</button></div>
+              <div class="flex items-center gap-3 mb-5"><div class="w-12 h-12 rounded-full bg-gradient-to-br from-indigo-500 to-cyan-500 flex items-center justify-center text-lg font-black">${esc((p.display_name || activeUser.email || "U").slice(0,1).toUpperCase())}</div><div class="min-w-0"><p class="text-sm font-bold truncate">${esc(p.display_name || "Pengguna DO Music")}</p><p class="text-xs text-gray-400 truncate">${esc(activeUser.email)}</p><span class="inline-block mt-1 text-[10px] px-2 py-0.5 rounded-full ${activeRole === "admin" ? "bg-amber-400/15 text-amber-300" : "bg-white/10 text-gray-300"}">${activeRole === "admin" ? "ADMINISTRATOR" : "MEMBER"}</span></div></div>
+              <form onsubmit="saveDoMusicProfile(event)" class="space-y-3">
+                <label class="block text-xs text-gray-300">Nama tampilan<input id="do-profile-name" maxlength="60" value="${esc(p.display_name || "")}" class="mt-1 w-full rounded-xl bg-white/5 border border-white/15 px-3 py-2.5 text-sm"></label>
+                <label class="block text-xs text-gray-300">Username<input id="do-profile-username" maxlength="30" value="${esc(p.username || "")}" pattern="[A-Za-z0-9_]{3,30}" class="mt-1 w-full rounded-xl bg-white/5 border border-white/15 px-3 py-2.5 text-sm" placeholder="username_anda"></label>
+                <label class="block text-xs text-gray-300">Bio<textarea id="do-profile-bio" maxlength="500" rows="3" class="mt-1 w-full rounded-xl bg-white/5 border border-white/15 px-3 py-2.5 text-sm">${esc(p.bio || "")}</textarea></label>
+                <button class="w-full rounded-xl bg-cyan-400 text-black font-black py-3 text-sm">Simpan profil</button>
+              </form>
+              ${activeRole === "admin" ? `<button onclick="openDoMusicAdmin()" class="w-full mt-3 rounded-xl border border-amber-300/30 bg-amber-300/10 text-amber-200 font-bold py-3 text-sm">⚙ Buka Dashboard Admin</button>` : ""}
+              <button onclick="doMusicSignOut()" class="w-full mt-3 rounded-xl bg-white/10 text-white font-bold py-3 text-sm">Keluar dari akun</button>
+            </section>
+          </div>`;
+      }
+      window.saveDoMusicProfile = async (event) => {
+        event.preventDefault();
+        try {
+          const payload = { user_id: activeUser.id, display_name: document.getElementById("do-profile-name").value.trim(), username: document.getElementById("do-profile-username").value.trim() || null, bio: document.getElementById("do-profile-bio").value.trim(), updated_at: new Date().toISOString() };
+          const { error } = await client().from("profiles").upsert(payload, { onConflict: "user_id" });
+          if (error) throw error;
+          await loadAccount(); toast("Profil berhasil disimpan."); renderAccountPanel();
+        } catch (e) { toast(e.message || "Profil gagal disimpan."); }
+      };
+      window.doMusicSignOut = async () => {
+        try { const { error } = await client().auth.signOut(); if (error) throw error; activeUser = null; activeProfile = null; activeRole = "user"; showAuthForm("Anda telah keluar."); updateAccountButton(); }
+        catch (e) { toast(e.message); }
+      };
+      window.openDoMusicAdmin = async () => {
+        if (activeRole !== "admin") return toast("Akses admin ditolak.");
+        const api = client();
+        root().innerHTML = '<div class="fixed inset-0 z-[80] bg-black/90 flex items-center justify-center text-sm text-white">Memuat dashboard admin…</div>';
+        try {
+          const [users, playlists, favorites, slots] = await Promise.all([
+            api.from("profiles").select("user_id", {count:"exact",head:true}),
+            api.from("playlists").select("id", {count:"exact",head:true}),
+            api.from("favorites").select("id", {count:"exact",head:true}),
+            api.from("ads_slots").select("id,slot_key,label,placement,is_active,sort_order").order("sort_order")
+          ]);
+          for (const x of [users,playlists,favorites,slots]) if (x.error) throw x.error;
+          root().innerHTML = `
+            <div class="fixed inset-0 z-[80] bg-black/90 overflow-y-auto p-3 sm:p-6">
+              <section class="max-w-4xl mx-auto rounded-3xl border border-white/15 bg-[#0b0e17] p-5">
+                <div class="flex items-center justify-between gap-3"><div><p class="text-[10px] uppercase tracking-widest text-amber-300 font-black">CONTROL CENTER</p><h2 class="text-2xl font-black mt-1">Dashboard Admin</h2><p class="text-xs text-gray-400 mt-1">DO Music PRO • ${esc(activeUser.email)}</p></div><button onclick="openAccountPanel()" class="rounded-xl bg-white/10 px-3 py-2 text-sm">Tutup</button></div>
+                <div class="grid grid-cols-3 gap-2 mt-5">
+                  <div class="rounded-2xl bg-white/5 p-3"><p class="text-[10px] text-gray-400">Profil</p><p class="text-2xl font-black">${users.count ?? 0}</p></div>
+                  <div class="rounded-2xl bg-white/5 p-3"><p class="text-[10px] text-gray-400">Playlist</p><p class="text-2xl font-black">${playlists.count ?? 0}</p></div>
+                  <div class="rounded-2xl bg-white/5 p-3"><p class="text-[10px] text-gray-400">Favorit</p><p class="text-2xl font-black">${favorites.count ?? 0}</p></div>
+                </div>
+                <h3 class="font-bold mt-6 mb-2">Penempatan iklan</h3>
+                <p class="text-xs text-gray-400 mb-3">Slot hanya aktif jika ada kampanye yang valid. Iklan tidak boleh menutupi player atau kontrol pemutaran.</p>
+                <div class="space-y-2">${(slots.data || []).map(s => `<div class="rounded-xl border border-white/10 bg-white/[.03] p-3 flex items-center justify-between gap-3"><div class="min-w-0"><p class="text-sm font-bold">${esc(s.label)}</p><p class="text-[10px] text-gray-400">${esc(s.slot_key)} • ${esc(s.placement)}</p></div><label class="flex items-center gap-2 text-xs"><input type="checkbox" ${s.is_active ? "checked" : ""} onchange="setDoMusicAdSlot('${s.id}',this.checked)"> Aktif</label></div>`).join("")}</div>
+                <div class="mt-5 rounded-xl bg-emerald-400/10 border border-emerald-300/20 p-3 text-xs text-emerald-200">Pemutar YouTube tetap memakai YouTube IFrame Player. Tidak ada audio tersembunyi atau iklan overlay pada player.</div>
+              </section>
+            </div>`;
+        } catch (e) { root().innerHTML = `<div class="fixed inset-0 z-[80] bg-black/90 p-5 text-white"><button onclick="openAccountPanel()" class="mb-4">← Kembali</button><p class="text-rose-300">Dashboard gagal dimuat: ${esc(e.message)}</p></div>`; }
+      };
+      window.setDoMusicAdSlot = async (id, enabled) => {
+        try {
+          const { error } = await client().from("ads_slots").update({ is_active: !!enabled, updated_at: new Date().toISOString() }).eq("id", id);
+          if (error) throw error;
+          toast("Status slot iklan diperbarui.");
+        } catch (e) { toast("Gagal mengubah slot: " + e.message); openDoMusicAdmin(); }
+      };
+      window.openAccountPanel = async () => {
+        try { client(); await loadAccount(); updateAccountButton(); await renderAccountPanel(); }
+        catch (e) { showAuthForm(e.message || "Tidak dapat memuat akun."); }
+      };
+      window.addEventListener("DOMContentLoaded", async () => {
+        try { client(); await loadAccount(); updateAccountButton(); }
+        catch (e) { console.warn("DO Music Auth:", e.message); }
+      });
+    })();
+    </script>
+
 </body>
 </html>
