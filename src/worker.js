@@ -29,7 +29,7 @@ function durationToIso(value){
  else if(parts.length===2)seconds=parts[0]*60+parts[1];
  else seconds=parts[0];
  const h=Math.floor(seconds/3600),m=Math.floor((seconds%3600)/60),sec=seconds%60;
- return "PT"+(h?h+"H":"")+(m?m+"M":"")+(sec?sec+"S":"") || "PT0S";
+ const iso="PT"+(h?h+"H":"")+(m?m+"M":"")+(sec?sec+"S":""); return iso==="PT"?"PT0S":iso;
 }
 async function apifySearch(request,env){
  if(!env.APIFY_TOKEN)return json({error:{message:"Secret APIFY_TOKEN belum dikonfigurasi di Cloudflare Worker."}},503);
