@@ -1,46 +1,47 @@
-# DO Music PRO — Cloudflare Hybrid Edition
+# DO Music PRO — YouTube Music Edition
 
-Paket ini mempertahankan UI DO Music PRO dan menambahkan dua sumber katalog:
-- YouTube melalui YouTube IFrame Player API (embed video yang terlihat).
-- Audio MP3/AAC milik sendiri/berlisensi dari Cloudflare R2 melalui HTMLAudioElement.
+DO Music PRO adalah aplikasi web/PWA untuk menemukan musik dan video musik dari YouTube, dengan antarmuka bergaya layanan YouTube Music.
 
-## Background playback
-Pemutaran latar belakang dan kontrol lock-screen ditujukan untuk track audio R2. YouTube tetap memakai embed resmi dan tunduk pada kebijakan YouTube serta pembatasan browser; jangan mengandalkan YouTube untuk background playback. Tidak ada audio senyap palsu atau player YouTube tersembunyi untuk melewati pembatasan.
+## Fitur
+- Beranda rekomendasi, video musik trending, genre, dan kanal artis/label.
+- Pencarian video musik melalui YouTube.
+- Pemutaran menggunakan YouTube IFrame Player API resmi.
+- Antrean, favorit, riwayat/playlist lokal, mini player, dan tampilan Now Playing.
+- PWA untuk instalasi di perangkat.
 
-## 1. Siapkan R2
-Buat bucket Cloudflare R2 bernama `do-music-audio`. Unggah MP3/M4A/AAC yang Anda miliki haknya. Atur custom metadata untuk setiap object: `title`, `artist`, `album` (opsional), `genre`, `cover` (URL HTTPS), `duration` (mis. `03:45`), `description`. Pastikan Content-Type sesuai, misalnya `audio/mpeg`.
+## Sumber katalog dan pemutaran
+- Katalog dan metadata: YouTube Data API v3 (atau provider metadata yang dikonfigurasi di Worker).
+- Pemutaran: YouTube IFrame Player API resmi, dengan video/player yang terlihat.
+- Aplikasi ini tidak mengunduh, mengekstrak, atau mengubah video YouTube menjadi file audio.
+- Tidak ada pemutar audio MP3/R2 dalam mode YouTube saja.
+- Ketersediaan embed, iklan, kontrol, dan pembatasan pemutaran mengikuti aturan YouTube.
 
-## 2. Pemutaran YouTube dan API key
-DO Music PRO memakai YouTube Data API v3 untuk pencarian/metadata dan YouTube IFrame Player API untuk pemutaran video resmi. API scraper dari repositori Unofficial-YoutubeApi yang Anda unggah hanya mengambil metadata pencarian dari HTML YouTube; kode tersebut tidak menghasilkan URL stream audio. Karena itu, integrasi ini memakai pola pencarian resmi dan memutar hasil melalui iframe YouTube yang terlihat.
-
-Aktifkan YouTube Data API v3 di Google Cloud Console, buat API key baru, batasi key hanya untuk YouTube Data API v3, lalu jalankan:
+## Konfigurasi Worker
+Pastikan secret berikut dikonfigurasi pada Cloudflare Worker:
 ```bash
 npx wrangler secret put YOUTUBE_API_KEY
 ```
-Masukkan key saat diminta. HTML lama Anda memuat key API langsung di browser. **Rotasi/revoke key lama tersebut sekarang** di Google Cloud Console dan jangan pernah memasukkan key baru ke HTML.
-
-## 3. Deploy
-Install Node.js LTS, lalu dari folder proyek jalankan:
+Jika Worker memakai provider pencarian Apify, konfigurasi token melalui:
 ```bash
-npm install -g wrangler
+npx wrangler secret put APIFY_TOKEN
+```
+Jangan menaruh API key atau token di file HTML maupun kode frontend.
+
+## Deploy
+Dari direktori proyek:
+```bash
+npm install
 npx wrangler login
 npx wrangler deploy
 ```
-File `wrangler.toml` menghubungkan asset statis, Worker, dan bucket R2. Jika nama bucket Anda berbeda, ubah `bucket_name`.
 
-## 4. Tes
-- Buka menu **Telusuri**, cari judul atau nama artis, lalu pilih hasil untuk memutar video melalui YouTube Player.
-- Jika video tidak bisa di-embed, coba hasil lain; beberapa pemilik membatasi pemutaran di situs luar.
-- `/api/health` — status konfigurasi Worker
-- `/api/tracks` — daftar audio dari R2
-- `/media/nama-file.mp3` — streaming audio; URL dibuat otomatis oleh katalog
-
-Setelah audio diunggah ke R2, refresh website dan track akan masuk ke katalog gabungan.
-
-## 5. Ikon PWA
-Ikon PWA `public/icons/icon-192.png` dan `public/icons/icon-512.png` sudah disertakan dalam paket. Ganti dengan logo final jika diperlukan.
+## Pengujian
+- `/api/health` — memeriksa konfigurasi Worker.
+- Buka **Telusuri**, masukkan judul lagu atau nama artis, lalu pilih hasil.
+- Pastikan YouTube Player terlihat dan dapat memutar video.
+- Jika video tidak dapat di-embed, pilih video lain karena sebagian pemilik membatasi pemutaran di situs luar.
 
 ## Catatan
-- Media Session dan background playback bergantung pada browser/OS; uji PWA di Android Chrome.
-- Cache service worker tidak menyimpan API atau file audio; katalog dan audio tetap diminta dari jaringan.
-- Cloudflare free tier memiliki kuota penggunaan. Periksa batas terbaru akun Cloudflare Anda.
+- YouTube playback tidak dijanjikan berjalan di latar belakang; perilakunya mengikuti YouTube dan browser.
+- Jangan mencoba menyembunyikan player atau mengakali iklan/pembatasan YouTube.
+- API key harus dibatasi di Google Cloud Console dan disimpan sebagai Worker secret.
