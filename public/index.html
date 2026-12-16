@@ -11,7 +11,7 @@
     <link id="dynamic-favicon" rel="icon" type="image/svg+xml" href="">
     <link rel="manifest" href="/manifest.webmanifest">
     <link id="dynamic-apple-icon" rel="apple-touch-icon" href="">
-    <title>DO Music PRO - Streaming & Audio Engine</title>
+    <title>DO Music PRO — YouTube Music Experience</title>
     <script src="https://cdn.tailwindcss.com"></script>
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -19,7 +19,7 @@
     <style>
         body {
             font-family: 'Plus Jakarta Sans', -apple-system, BlinkMacSystemFont, sans-serif;
-            background-color: #050507;
+            background-color: #0f0f0f;
             color: #ffffff;
             overflow-x: hidden;
             max-width: 100vw;
@@ -27,7 +27,7 @@
         }
         .no-scrollbar::-webkit-scrollbar { display: none; }
         .no-scrollbar { -ms-overflow-style: none; scrollbar-width: none; }
-        .pro-glass {
+        .ytm-section { margin-top: 1.25rem; }\n        .ytm-tile { min-width: 0; }\n        .pro-glass {
             background: rgba(12, 12, 16, 0.88);
             backdrop-filter: blur(20px);
             -webkit-backdrop-filter: blur(20px);
@@ -77,7 +77,7 @@
     <div id="pwa-install-banner" class="sticky top-0 z-50 bg-gradient-to-r from-[#071D6B] via-blue-800 to-[#ff0033] text-white px-3.5 py-1.5 flex items-center justify-between gap-2 text-xs shadow-md">
         <div class="flex items-center gap-2 min-w-0">
             <img id="banner-brand-logo" src="" alt="D Play" class="w-4 h-4 rounded object-contain bg-white p-[1px] shrink-0">
-            <span class="font-bold truncate">DO Music PRO • Streaming Trending Indonesia & Official Artis</span>
+            <span class="font-bold truncate">DO Music PRO • YouTube Music • Temukan musik favorit</span>
         </div>
         <div class="flex items-center gap-1.5 shrink-0">
             <button type="button" id="pwa-install-btn" onclick="triggerPwaInstall()" class="px-2.5 py-0.5 rounded-full bg-white text-[#071D6B] font-black text-[11px] hover:bg-gray-100 transition">Install</button>
@@ -104,7 +104,7 @@
                     </div>
                     <p class="text-[10px] text-emerald-400 font-medium flex items-center gap-1 mt-0.5">
                         <span class="w-1.5 h-1.5 rounded-full bg-emerald-400 animate-pulse"></span>
-                        <span id="live-sync-status-label">Trending ID Live</span>
+                        <span id="live-sync-status-label">YouTube Music Live</span>
                     </p>
                 </div>
             </div>
@@ -197,7 +197,7 @@
     <div id="toast-box" class="fixed top-24 left-1/2 -translate-x-1/2 z-[70] px-4 py-2 rounded-full bg-zinc-900/95 border border-white/15 text-xs font-semibold text-white shadow-2xl opacity-0 pointer-events-none transition-opacity duration-200"></div>
 
     <script>
-        const YT_API_BASE = "/api/youtube";
+        const YT_API_BASE = "/api/youtube";\n        // Mode B: katalog dan playback hanya dari YouTube; R2/native audio tidak digunakan.
         const nativeAudio = document.getElementById("native-audio-player");
         // Kosongkan data palsu; seluruh lagu murni dimuat secara real-time dari YouTube Data API v3
         const INITIAL_INDONESIAN_SONGS = [];
@@ -468,7 +468,7 @@
         }
 
         function pauseOtherPlayer() {
-            if (nativeAudio) nativeAudio.pause();
+            // YouTube is the only playback source in this edition.
             if (ytReady && ytPlayer && typeof ytPlayer.pauseVideo === 'function') { try { ytPlayer.pauseVideo(); } catch (e) {} }
         }
 
@@ -482,20 +482,6 @@
             isPlaying = false;
             updatePlayerUI(); updateMediaSession();
 
-            if (currentSong.audioUrl && nativeAudio) {
-                if (ytReady && ytPlayer && typeof ytPlayer.stopVideo === 'function') { try { ytPlayer.stopVideo(); } catch (e) {} }
-                nativeAudio.src = currentSong.audioUrl;
-                nativeAudio.playbackRate = playbackRate;
-                nativeAudio.load();
-                try {
-                    await nativeAudio.play();
-                    isPlaying = true; updatePlayerUI(); updateMediaSession(); startProgressTracker();
-                } catch (error) {
-                    isPlaying = false; updatePlayerUI(); updateMediaSession();
-                    showToast('Audio tidak dapat diputar. Periksa URL atau izin file audio.');
-                }
-                return;
-            }
             const panel = document.getElementById('youtube-playback-panel');
             if (panel) panel.classList.remove('hidden');
             if (!ytReady || !ytPlayer || typeof ytPlayer.loadVideoById !== 'function') {
@@ -508,11 +494,6 @@
         function togglePlay() {
             if (!currentSong && songsDB.length) return playSong(songsDB[0].id);
             if (!currentSong) return showToast('Menunggu daftar lagu...');
-            if (currentSong.audioUrl && nativeAudio) {
-                if (nativeAudio.paused) nativeAudio.play().then(() => { isPlaying = true; updatePlayerUI(); updateMediaSession(); }).catch(() => showToast('Ketuk Play lagi untuk mengizinkan audio.'));
-                else { nativeAudio.pause(); isPlaying = false; updatePlayerUI(); updateMediaSession(); }
-                return;
-            }
             if (!ytReady || !ytPlayer) return showToast('Pemutar YouTube belum siap.');
             if (isPlaying) ytPlayer.pauseVideo(); else ytPlayer.playVideo();
         }
@@ -1459,208 +1440,56 @@
             if (!container) return;
 
             if (currentView === 'home') {
-                const filteredSongs = getFilteredSongs();
-                const heroSlides = songsDB.slice(0, 5);
-                const quickPickSongs = filteredSongs.slice(0, 16);
-                const trendingSongs = songsDB.filter(s => s.isTrending).slice(0, 15);
-                const displayTrending = trendingSongs.length ? trendingSongs : songsDB.slice(0, 15);
-
+                const picks = songsDB.slice(0, 8);
+                const trending = songsDB.filter(song => song.isTrending).slice(0, 12);
+                const featured = trending.length ? trending : songsDB.slice(0, 12);
+                const fresh = officialArtistSongs.length ? officialArtistSongs.slice(0, 12) : songsDB.slice(8, 20);
+                const channels = [...PRIORITY_CHANNELS.slice(0, 4), ...OFFICIAL_INDONESIAN_ARTIST_CHANNELS.slice(0, 8)];
+                const row = (title, subtitle, items, moreAction = '') => `
+                    <section class="ytm-section">
+                        <div class="flex items-end justify-between gap-3 px-4 mb-3">
+                            <div><h2 class="text-lg sm:text-xl font-extrabold tracking-tight text-white">${title}</h2><p class="text-xs text-zinc-400 mt-0.5">${subtitle}</p></div>
+                            ${moreAction ? `<button onclick="${moreAction}" class="text-xs font-bold text-zinc-300 hover:text-white">Lihat semua</button>` : ''}
+                        </div>
+                        ${items.length ? `<div class="flex gap-4 overflow-x-auto no-scrollbar px-4 pb-2">${items.map(song => `
+                            <button type="button" onclick="playSong('${song.id}')" class="ytm-tile text-left w-36 sm:w-44 shrink-0 group">
+                                <div class="aspect-square rounded-xl overflow-hidden bg-zinc-800 mb-2.5 relative">
+                                    <img src="${song.cover || `https://i.ytimg.com/vi/${song.id}/hqdefault.jpg`}" loading="lazy" onerror="handleImgError(this, '${song.id}')" class="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300">
+                                    <span class="absolute bottom-2 right-2 rounded-full bg-black/75 w-8 h-8 flex items-center justify-center text-white shadow-lg">▶</span>
+                                </div>
+                                <span class="block text-sm font-bold text-white leading-snug line-clamp-2">${song.title}</span>
+                                <span class="block text-xs text-zinc-400 mt-1 truncate">${song.artist || 'YouTube'}</span>
+                            </button>`).join('')}</div>` : `
+                            <div class="mx-4 rounded-xl border border-white/10 bg-white/[.04] p-5 text-sm text-zinc-400">${songsDB.length ? 'Katalog sedang disiapkan.' : 'Sedang mengambil rekomendasi musik dari YouTube. Coba segarkan katalog atau gunakan Telusuri.'}</div>`}
+                    </section>`;
                 container.innerHTML = `
-                    <!-- 1. Hero Spotlight Auto-Slider -->
-                    ${heroSlides.length ? `
-                        <section class="px-3.5 pt-3">
-                            <div class="relative overflow-hidden rounded-3xl border border-white/10 shadow-2xl" ontouchstart="handleHeroTouchStart(event)" ontouchend="handleHeroTouchEnd(event)">
-                                <div id="hero-slider-track" class="flex transition-transform duration-500 ease-out" style="transform: translateX(-${(heroIndex % heroSlides.length) * 100}%)">
-                                    ${heroSlides.map(slide => `
-                                        <div onclick="playSong('${slide.id}')" class="min-w-full shrink-0 relative h-44 sm:h-56 bg-zinc-900 cursor-pointer group">
-                                            <img src="${slide.cover}" onerror="handleImgError(this, '${slide.id}', '${(slide.title || '').replace(/'/g, '')}', '${(slide.artist || '').replace(/'/g, '')}')" class="w-full h-full object-cover opacity-80 group-hover:scale-105 transition duration-500">
-                                            <div class="absolute inset-0 bg-gradient-to-t from-black via-black/45 to-transparent"></div>
-                                            <div class="absolute bottom-3.5 left-4 right-4 flex items-end justify-between gap-3">
-                                                <div class="min-w-0">
-                                                    <span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-[#ff0033] text-[9px] font-black uppercase tracking-wider text-white mb-1.5">🔥 Sorotan Trending ID</span>
-                                                    <h2 class="text-sm sm:text-lg font-black text-white line-clamp-1">${slide.title}</h2>
-                                                    <p class="text-[11px] text-gray-300 truncate">${slide.artist} • ${slide.views || 'Live Indonesia'}</p>
-                                                </div>
-                                                <span class="w-10 h-10 rounded-full bg-white text-black flex items-center justify-center shadow-lg shrink-0 font-black">▶</span>
-                                            </div>
-                                        </div>
-                                    `).join('')}
-                                </div>
-                                <div class="absolute top-3 right-3 flex items-center gap-1 bg-black/50 backdrop-blur-md px-2 py-1 rounded-full">
-                                    ${heroSlides.map((_, i) => `
-                                        <button type="button" onclick="event.stopPropagation(); goToHeroSlide(${i})" class="hero-dot h-1.5 rounded-full transition-all ${i === (heroIndex % heroSlides.length) ? 'w-5 bg-white' : 'w-1.5 bg-white/40'}"></button>
-                                    `).join('')}
-                                </div>
-                            </div>
-                        </section>
-                    ` : `
-                        <section class="px-3.5 pt-3">
-                            <div class="pro-card rounded-3xl p-6 text-center">
-                                <p class="text-xs font-bold text-amber-300 animate-pulse">Mengambil musik trending & official Indonesia real-time...</p>
-                            </div>
-                        </section>
-                    `}
-
-                    <!-- 2. Katalog Lengkap Channel Official Artis & Label Musik Indonesia -->
-                    <section class="pt-4">
-                        <div class="px-3.5 flex items-center justify-between gap-2 mb-2.5">
-                            <div>
-                                <div class="flex items-center gap-1.5">
-                                    <h3 class="text-base font-black text-white">Musik Official Artis Indonesia</h3>
-                                    <span class="px-1.5 py-0.5 rounded bg-blue-600/25 border border-blue-400/30 text-[9px] font-bold text-blue-300">✔ ${officialArtistSongs.length} Lagu</span>
-                                </div>
-                                <p class="text-[11px] text-gray-400">Hits terpopuler, album, live & rilisan dari 36+ artis & label resmi</p>
-                            </div>
-                            <button type="button" onclick="fetchOfficialIndonesianArtistsRealtime(10, true)" class="px-2.5 py-1 rounded-full bg-blue-600/25 hover:bg-blue-600/35 border border-blue-400/30 text-[10px] font-bold text-blue-200 shrink-0 active:scale-95">
-                                + Muat Katalog
-                            </button>
+                    <section class="px-4 pt-5 pb-5">
+                        <div class="flex items-center justify-between gap-3 mb-5">
+                            <div><p class="text-xs font-bold uppercase tracking-[.18em] text-red-400">DO Music PRO</p><h1 class="text-2xl sm:text-3xl font-black tracking-tight mt-1">Musik untuk setiap momen.</h1><p class="text-sm text-zinc-400 mt-1">Temukan lagu dan video musik dari YouTube.</p></div>
+                            <button onclick="syncRealtimeIndonesianMusic(true)" title="Segarkan rekomendasi" class="w-11 h-11 rounded-full bg-white/10 hover:bg-white/15 flex items-center justify-center text-white text-lg">↻</button>
                         </div>
-
-                        <div class="flex items-center gap-2 overflow-x-auto no-scrollbar px-3.5 mb-3">
-                            ${OFFICIAL_INDONESIAN_ARTIST_CHANNELS.map(art => `
-                                <button type="button" onclick="openChannel('${art.name.replace(/'/g, '')}', '${art.handle}')" class="shrink-0 px-2.5 py-1.5 rounded-xl pro-card flex items-center gap-2 active:scale-95">
-                                    <span class="w-6 h-6 rounded-full bg-gradient-to-tr from-[#071D6B] to-blue-500 text-white text-[10px] font-black flex items-center justify-center border border-white/20">${art.name.charAt(0)}</span>
-                                    <div class="text-left leading-tight">
-                                        <div class="text-[11px] font-bold text-white flex items-center gap-1">${art.name} <span class="text-blue-400 text-[9px]">✔</span></div>
-                                        <div class="text-[9px] text-gray-400">${art.tag}</div>
-                                    </div>
-                                </button>
-                            `).join('')}
-                        </div>
-
-                        <div class="flex gap-2.5 overflow-x-auto no-scrollbar px-3.5 mb-3">
-                            ${(officialArtistSongs.length ? officialArtistSongs : filteredSongs).slice(0, 24).map(song => `
-                                <div onclick="playSong('${song.id}')" class="w-48 sm:w-56 shrink-0 pro-card rounded-2xl p-2 cursor-pointer group">
-                                    ${renderThumbOrTextCard(song, `
-                                        <span class="absolute top-1.5 left-1.5 px-1.5 py-0.5 rounded bg-[#071D6B]/90 border border-blue-400/30 text-[9px] font-bold text-white">✔ Official</span>
-                                        ${song.duration ? `<span class="absolute bottom-1.5 right-1.5 px-1.5 py-0.5 rounded bg-black/80 text-[9px] font-mono text-white">${song.duration}</span>` : ''}
-                                    `)}
-                                    <h4 class="text-xs font-bold text-white truncate mt-2">${song.title}</h4>
-                                    <p onclick="event.stopPropagation(); openChannel('${song.artist.replace(/'/g, '')}', '${song.channelHandle || ''}')" class="text-[10px] text-gray-400 hover:text-white truncate mt-0.5">${song.artist}</p>
-                                </div>
-                            `).join('')}
-                        </div>
-
-                        ${officialArtistSongs.length > 12 ? `
-                            <div class="mb-3">
-                                ${renderQuickPicksGrid(officialArtistSongs.slice(12, 36))}
-                            </div>
-                        ` : ''}
-                    </section>
-
-                    <!-- 3. Pilihan Cepat 4-Baris Padat (Quick Picks Multi-Column Carousel) -->
-                    <section class="pt-3">
-                        <div class="px-3.5 flex items-center justify-between mb-2">
-                            <div>
-                                <span class="text-[10px] font-bold uppercase tracking-wider text-amber-400">Mulai Radio Instan</span>
-                                <h3 class="text-base font-black text-white leading-tight">Pilihan Cepat Untuk Anda</h3>
-                            </div>
-                            ${quickPickSongs[0] ? `<button type="button" onclick="playSong('${quickPickSongs[0].id}')" class="px-3 py-1 rounded-full bg-white/10 hover:bg-white/15 border border-white/10 text-[11px] font-bold text-white">Putar Mix</button>` : ''}
-                        </div>
-                        ${renderQuickPicksGrid(quickPickSongs)}
-                    </section>
-
-                    <!-- 4. Channel Pilihan & Rilisan Eksklusif (@Rockersenja, @DENSKA69, @purbalinkmedia, @lambedowerremix) -->
-                    <section class="pt-5">
-                        <div class="px-3.5 flex items-center justify-between mb-2">
-                            <div>
-                                <h3 class="text-base font-black text-white">Channel Pilihan & Rilisan Eksklusif</h3>
-                                <p class="text-[11px] text-gray-400">@Rockersenja • @DENSKA69 • @purbalinkmedia • @lambedowerremix</p>
-                            </div>
-                            <button type="button" onclick="syncRealtimeIndonesianMusic(true)" class="px-2.5 py-1 rounded-full bg-white/10 text-[10px] font-bold text-amber-300">Sync Live</button>
-                        </div>
-
-                        <div class="flex items-center gap-2 overflow-x-auto no-scrollbar px-3.5 mb-2.5">
-                            ${PRIORITY_CHANNELS.map(ch => `
-                                <button type="button" onclick="openChannel('${ch.name.replace(/'/g, '')}', '${ch.handle}')" class="shrink-0 px-2.5 py-1.5 rounded-xl pro-card flex items-center gap-2 active:scale-95">
-                                    ${ch.avatar
-                                        ? `<img src="${ch.avatar}" onerror="this.style.display='none'" class="w-6 h-6 rounded-full object-cover border border-white/20">`
-                                        : `<span class="w-6 h-6 rounded-full bg-gradient-to-tr from-[#ff0033] to-amber-500 text-white text-[10px] font-black flex items-center justify-center">${ch.name.charAt(0)}</span>`
-                                    }
-                                    <div class="text-left leading-tight">
-                                        <div class="text-[11px] font-bold text-white">${ch.name}</div>
-                                        <div class="text-[9px] text-gray-400">${ch.handle}</div>
-                                    </div>
-                                </button>
-                            `).join('')}
-                        </div>
-
-                        <div class="flex gap-2.5 overflow-x-auto no-scrollbar px-3.5">
-                            ${(priorityChannelSongs.length ? priorityChannelSongs : filteredSongs.slice(0, 8)).map(song => `
-                                <div onclick="playSong('${song.id}')" class="w-52 sm:w-60 shrink-0 pro-card rounded-2xl p-2 cursor-pointer group">
-                                    ${renderThumbOrTextCard(song, `
-                                        <span class="absolute top-1.5 left-1.5 px-1.5 py-0.5 rounded bg-black/80 border border-white/15 text-[9px] font-bold text-amber-300">${song.channelHandle || song.artist}</span>
-                                        ${song.duration ? `<span class="absolute bottom-1.5 right-1.5 px-1.5 py-0.5 rounded bg-black/80 text-[9px] font-mono text-white">${song.duration}</span>` : ''}
-                                    `)}
-                                    <h4 class="text-xs font-bold text-white truncate mt-2">${song.title}</h4>
-                                    <p onclick="event.stopPropagation(); openChannel('${song.artist.replace(/'/g, '')}', '${song.channelHandle || ''}')" class="text-[10px] text-gray-400 hover:text-white truncate mt-0.5">${song.artist}</p>
-                                </div>
-                            `).join('')}
+                        <button onclick="switchView('explore')" class="w-full flex items-center gap-3 rounded-full bg-[#242424] hover:bg-[#303030] px-5 py-3.5 text-left text-sm text-zinc-300 transition">
+                            <svg class="w-5 h-5 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="7"/><path d="m20 20-4-4"/></svg>
+                            Cari lagu, artis, album, atau video musik
+                        </button>
+                        <div class="flex gap-2 overflow-x-auto no-scrollbar mt-4">
+                            ${['Semua','Trending','Pop Indo','Dangdut Koplo','Rock & Indie','Ska & Reggae'].map(m => `<button onclick="selectMood('${m}')" class="shrink-0 px-4 py-2 rounded-full text-xs font-bold ${activeMood===m?'bg-white text-black':'bg-[#242424] text-white hover:bg-[#343434]'}">${m}</button>`).join('')}
                         </div>
                     </section>
-
-                    <!-- 5. Top Trending Chart Indonesia (Carousel Peringkat) -->
-                    <section class="pt-5">
-                        <div class="px-3.5 flex items-center justify-between mb-2">
-                            <div>
-                                <h3 class="text-base font-black text-white">Top Trending Musik Indonesia</h3>
-                                <p class="text-[11px] text-gray-400">Tangga lagu real-time tanpa cache</p>
-                            </div>
-                            ${displayTrending[0] ? `<button type="button" onclick="playSong('${displayTrending[0].id}')" class="px-3 py-1 rounded-full bg-white text-black text-[11px] font-black">Putar Semua</button>` : ''}
-                        </div>
-                        <div class="flex gap-2.5 overflow-x-auto no-scrollbar px-3.5">
-                            ${displayTrending.map((song, idx) => `
-                                <div onclick="playSong('${song.id}')" class="w-40 shrink-0 pro-card rounded-2xl p-2 cursor-pointer group">
-                                    ${renderThumbOrTextCard(song, `<span class="absolute top-1.5 left-1.5 px-1.5 py-0.5 rounded bg-[#ff0033] text-[10px] font-black text-white">#${idx + 1}</span>`)}
-                                    <h4 class="text-xs font-bold text-white truncate mt-2">${song.title}</h4>
-                                    <p class="text-[10px] text-gray-400 truncate">${song.artist}</p>
-                                </div>
-                            `).join('')}
+                    ${row('Pilihan untuk Anda','Rekomendasi musik dari YouTube',picks)}
+                    ${row('Sedang tren','Video musik populer di Indonesia',featured)}
+                    ${row('Artis dan label resmi','Jelajahi kanal musik pilihan',fresh)}
+                    <section class="ytm-section">
+                        <div class="px-4 mb-3"><h2 class="text-lg sm:text-xl font-extrabold">Jelajahi kanal</h2><p class="text-xs text-zinc-400 mt-0.5">Musik dari kanal yang bisa Anda ikuti</p></div>
+                        <div class="flex gap-5 overflow-x-auto no-scrollbar px-4 pb-2">
+                            ${channels.map(ch => `<button onclick="openChannel('${ch.name.replace(/'/g,"")}','${ch.handle}')" class="w-20 shrink-0 flex flex-col items-center gap-2"><span class="w-16 h-16 rounded-full bg-gradient-to-br from-red-600 to-zinc-700 flex items-center justify-center text-xl font-black">${ch.name.charAt(0)}</span><span class="text-xs text-center text-zinc-300 line-clamp-2">${ch.name}</span></button>`).join('')}
                         </div>
                     </section>
-
-                    <!-- 5. Genre & Jenis Musik (Grid Kartu Warna Padat) -->
-                    <section class="px-3.5 pt-5">
-                        <div class="flex items-center justify-between mb-2">
-                            <div>
-                                <h3 class="text-base font-black text-white">Genre & Jenis Musik</h3>
-                                <p class="text-[11px] text-gray-400">Pilih suasana & aliran musik favorit Anda</p>
-                            </div>
-                        </div>
-                        <div class="grid grid-cols-2 sm:grid-cols-4 gap-2">
-                            ${MUSIC_GENRES_CATALOG.map(g => `
-                                <button type="button" onclick="switchView('explore'); setTimeout(()=>{ const inp=document.getElementById('explore-search-input'); if(inp){ inp.value='${g.query}'; handleSearchInput('${g.query}'); } }, 50)" class="rounded-2xl bg-gradient-to-br ${g.gradient} p-3 text-left flex flex-col justify-between h-16 sm:h-20 shadow-md border border-white/10 active:scale-95 transition">
-                                    <span class="text-xs font-black text-white leading-tight line-clamp-1">${g.name}</span>
-                                    <span class="text-[10px] text-white/80 truncate">${g.subtitle}</span>
-                                </button>
-                            `).join('')}
-                        </div>
-                    </section>
-
-                    <!-- 6. Katalog Ribuan Musik Indonesia (Grid / List / Padat + Infinite Scroll) -->
-                    <section class="px-3.5 pt-5">
-                        <div class="flex items-center justify-between gap-2 mb-3">
-                            <div>
-                                <div class="flex items-center gap-2">
-                                    <h3 class="text-base font-black text-white">Katalog Musik Indonesia</h3>
-                                    <span id="total-catalog-count" class="px-2 py-0.5 rounded-full bg-white/10 text-[10px] font-bold text-emerald-400">${songsDB.length.toLocaleString('id-ID')} Lagu</span>
-                                </div>
-                                <p class="text-[11px] text-gray-400">Gulir terus ke bawah untuk memuat ribuan lagu</p>
-                            </div>
-                            <div class="flex items-center gap-1 bg-white/5 p-1 rounded-xl border border-white/10 shrink-0">
-                                <button type="button" onclick="setCatalogMode('grid')" class="px-2 py-1 rounded-lg text-[10px] font-bold ${catalogViewMode === 'grid' ? 'bg-white text-black' : 'text-gray-400'}">Grid</button>
-                                <button type="button" onclick="setCatalogMode('list')" class="px-2 py-1 rounded-lg text-[10px] font-bold ${catalogViewMode === 'list' ? 'bg-white text-black' : 'text-gray-400'}">List</button>
-                                <button type="button" onclick="setCatalogMode('compact')" class="px-2 py-1 rounded-lg text-[10px] font-bold ${catalogViewMode === 'compact' ? 'bg-white text-black' : 'text-gray-400'}">Padat</button>
-                            </div>
-                        </div>
-                        <div id="infinite-catalog-container">
-                            ${renderCatalogItems(filteredSongs)}
-                        </div>
-                        <div id="infinite-scroll-sentinel" class="py-6 text-center text-[11px] text-gray-500">
-                            Memuat lebih banyak musik Indonesia...
-                        </div>
-                    </section>
-                `;
+                    <section class="px-4 pt-5 pb-8">
+                        <div class="flex items-center justify-between mb-3"><div><h2 class="text-lg font-extrabold">Semua musik</h2><p class="text-xs text-zinc-400 mt-0.5">Katalog hasil pencarian dan rekomendasi YouTube</p></div><span id="total-catalog-count" class="text-xs text-zinc-400">${songsDB.length} video</span></div>
+                        <div id="infinite-catalog-container">${renderCatalogItems(songsDB)}</div>
+                        <div id="infinite-scroll-sentinel" class="py-6 text-center text-xs text-zinc-500">Gulir untuk memuat lebih banyak dari YouTube.</div>
+                    </section>`;
                 setupInfiniteScroll();
             } else if (currentView === 'explore') {
                 container.innerHTML = `
@@ -1792,14 +1621,7 @@
             renderView();
             startHeroAutoSlide();
             loadYouTubePlayerAPI();
-            if (nativeAudio) {
-                nativeAudio.addEventListener('play', () => { isPlaying = true; updatePlayerUI(); updateMediaSession(); });
-                nativeAudio.addEventListener('pause', () => { if (currentSong && currentSong.audioUrl) { isPlaying = false; updatePlayerUI(); updateMediaSession(); } });
-                nativeAudio.addEventListener('ended', () => nextSong());
-                nativeAudio.addEventListener('timeupdate', () => { if (currentSong && currentSong.audioUrl) updateMediaSession(); });
-                nativeAudio.addEventListener('error', () => { if (currentSong && currentSong.audioUrl) { isPlaying = false; updatePlayerUI(); showToast('File audio gagal dimuat. Periksa file di Cloudflare R2.'); } });
-            }
-            loadCloudAudioTracks();
+            // Opsi B: seluruh katalog berasal dari YouTube; tidak memuat katalog R2.
             syncRealtimeIndonesianMusic(false);
             startRealtimeTicker();
         });
