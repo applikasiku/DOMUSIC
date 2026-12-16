@@ -176,7 +176,7 @@
     <main id="app-content" class="max-w-7xl mx-auto pb-[155px] min-h-screen"></main>
 
     <!-- Floating Mini Player -->
-    <div id="mini-player" class="fixed bottom-[calc(58px+8px+env(safe-area-inset-bottom))] left-2 right-2 md:left-auto md:right-4 md:w-[420px] z-40 solid-mini-player rounded-2xl overflow-hidden">
+    <div id="mini-player" style="bottom:calc(58px + 8px + env(safe-area-inset-bottom))" class="fixed left-2 right-2 md:left-auto md:right-4 md:w-[420px] z-40 solid-mini-player rounded-2xl overflow-hidden">
         <div class="w-full h-[3px] bg-white/10 cursor-pointer" onclick="seekAudio(event)">
             <div id="mini-progress" class="h-full bg-gradient-to-r from-[#ff0033] via-rose-500 to-amber-400 w-0 transition-all duration-200"></div>
         </div>
@@ -1716,7 +1716,7 @@
     </script>
 
     <!-- Supabase Auth: browser memakai publishable key saja; tidak ada service_role di client. -->
-    <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.120.1/dist/umd/supabase.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.120.1"></script>
     <script id="DO_MUSIC_SUPABASE_AUTH_V1">
     (() => {
       const SUPABASE_URL = "https://quitfmowoeohlhhajbwx.supabase.co";
