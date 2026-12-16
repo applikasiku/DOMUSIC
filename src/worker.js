@@ -18,6 +18,55 @@ async function streamAudio(request,env,key){
  const range=request.headers.get("range"); if(range){const m=/^bytes=(\d*)-(\d*)$/.exec(range);if(!m)return new Response("Invalid Range",{status:416,headers:h});const start=m[1]?Number(m[1]):Math.max(0,info.size-Number(m[2]));const end=m[2]&&m[1]?Math.min(Number(m[2]),info.size-1):info.size-1;if(start<0||end<start||start>=info.size){h["content-range"]=`bytes */${info.size}`;return new Response(null,{status:416,headers:h});}const len=end-start+1;const obj=await env.DO_MUSIC_AUDIO.get(key,{range:{offset:start,length:len}});h["content-length"]=String(len);h["content-range"]=`bytes ${start}-${end}/${info.size}`;return new Response(obj.body,{status:206,headers:h});}
  const obj=await env.DO_MUSIC_AUDIO.get(key);h["content-length"]=String(info.size);return new Response(obj.body,{status:200,headers:h});
 }
+
+function durationToIso(value){
+ if(!value)return undefined;
+ if(/^PT/i.test(value))return value;
+ const parts=String(value).split(":").map(Number);
+ if(parts.some(n=>!Number.isFinite(n)))return undefined;
+ let seconds=0;
+ if(parts.length===3)seconds=parts[0]*3600+parts[1]*60+parts[2];
+ else if(parts.length===2)seconds=parts[0]*60+parts[1];
+ else seconds=parts[0];
+ const h=Math.floor(seconds/3600),m=Math.floor((seconds%3600)/60),sec=seconds%60;
+ return "PT"+(h?h+"H":"")+(m?m+"M":"")+(sec?sec+"S":"") || "PT0S";
+}
+async function apifySearch(request,env){
+ if(!env.APIFY_TOKEN)return json({error:{message:"Secret APIFY_TOKEN belum dikonfigurasi di Cloudflare Worker."}},503);
+ const incoming=new URL(request.url);
+ const q=(incoming.searchParams.get("q")||"").trim();
+ if(!q)return json({error:{message:"Parameter q wajib diisi."}},400);
+ if(q.length>120)return json({error:{message:"Kata kunci maksimal 120 karakter."}},400);
+ const maxResults=Math.min(50,Math.max(1,Number(incoming.searchParams.get("maxResults")||20)||20));
+ const input={q,maxResults,useFilters:true,videoDuration:"medium",regionCode:"ID",order:incoming.searchParams.get("order")||"relevance",safeSearch:"moderate"};
+ let response;
+ try{
+  response=await fetch("https://api.apify.com/v2/actors/grow_media~youtube-search-api/run-sync-get-dataset-items?format=json&clean=true",{
+   method:"POST",
+   headers:{"authorization":"Bearer "+env.APIFY_TOKEN,"content-type":"application/json","accept":"application/json"},
+   body:JSON.stringify(input),
+   signal:AbortSignal.timeout(55000)
+  });
+ }catch(error){
+  return json({error:{message:"Tidak dapat menghubungi Apify.",detail:error?.name==="TimeoutError"?"Actor timeout":"Network error"}},502);
+ }
+ const raw=await response.text();
+ let rows;try{rows=JSON.parse(raw);}catch{rows=[];}
+ if(!response.ok){
+  const detail=Array.isArray(rows)?null:rows?.error?.message||rows?.message;
+  return json({error:{message:detail||"Apify Actor gagal dijalankan.",status:response.status}},response.status===401||response.status===403?502:response.status);
+ }
+ if(!Array.isArray(rows))rows=Array.isArray(rows?.items)?rows.items:[];
+ const items=rows.map((v)=>{
+  const url=v.url||"";
+  const id=v.id||v.videoId||(url.match(/[?&]v=([^&]+)/)?.[1])||"";
+  if(!id)return null;
+  const thumb=v.thumbnailUrl||"https://i.ytimg.com/vi/"+id+"/hqdefault.jpg";
+  return {id:{kind:"youtube#video",videoId:id},snippet:{title:v.title||"Video YouTube",description:v.text||"",channelTitle:v.channelName||"YouTube",thumbnails:{high:{url:thumb},medium:{url:thumb},default:{url:thumb}}},contentDetails:{duration:durationToIso(v.duration)},statistics:{viewCount:String(v.viewCount||0),likeCount:String(v.likes||0)},url};
+ }).filter(Boolean);
+ return json({kind:"youtube#searchListResponse",items,pageInfo:{totalResults:items.length,resultsPerPage:items.length},source:"apify"},200);
+}
+
 async function youtubeProxy(request,env){
  if(!env.YOUTUBE_API_KEY)return json({error:{message:"Secret YOUTUBE_API_KEY belum dikonfigurasi."}},503);
  const incoming=new URL(request.url);
@@ -49,4 +98,4 @@ async function youtubeProxy(request,env){
  const headers=cors({"content-type":"application/json; charset=utf-8","cache-control":endpoint==="search"&&response.ok?"public, max-age=45":"no-store"});
  return new Response(JSON.stringify(parsed),{status:response.status,headers});
 }
-export default {async fetch(request,env){const u=new URL(request.url);if(request.method==="OPTIONS")return new Response(null,{status:204,headers:cors()});if(u.pathname==="/api/health")return json({ok:true,app:"DO Music PRO",r2Configured:!!env.DO_MUSIC_AUDIO,youtubeConfigured:!!env.YOUTUBE_API_KEY});if(u.pathname==="/api/tracks"&&(request.method==="GET"||request.method==="HEAD"))return listTracks(env,request);if(u.pathname.startsWith("/api/youtube/")&&request.method==="GET")return youtubeProxy(request,env);if(u.pathname.startsWith("/media/")&&(request.method==="GET"||request.method==="HEAD")){let key;try{key=decodeURIComponent(u.pathname.slice(7));}catch{return new Response("Invalid key",{status:400});}return streamAudio(request,env,key);}return env.ASSETS.fetch(request);}};
+export default {async fetch(request,env){const u=new URL(request.url);if(request.method==="OPTIONS")return new Response(null,{status:204,headers:cors()});if(u.pathname==="/api/health")return json({ok:true,app:"DO Music PRO",r2Configured:!!env.DO_MUSIC_AUDIO,youtubeConfigured:!!env.YOUTUBE_API_KEY,apifyConfigured:!!env.APIFY_TOKEN});if(u.pathname==="/api/tracks"&&(request.method==="GET"||request.method==="HEAD"))return listTracks(env,request);if(u.pathname==="/api/apify/search"&&request.method==="GET")return apifySearch(request,env);if(u.pathname==="/api/youtube/search"&&request.method==="GET"&&!env.YOUTUBE_API_KEY)return apifySearch(request,env);if(u.pathname.startsWith("/api/youtube/")&&request.method==="GET")return youtubeProxy(request,env);if(u.pathname.startsWith("/media/")&&(request.method==="GET"||request.method==="HEAD")){let key;try{key=decodeURIComponent(u.pathname.slice(7));}catch{return new Response("Invalid key",{status:400});}return streamAudio(request,env,key);}return env.ASSETS.fetch(request);}};
