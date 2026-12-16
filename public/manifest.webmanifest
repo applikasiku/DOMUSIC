@@ -1,7 +1,7 @@
 {
   "name": "DO Music PRO",
   "short_name": "DO Music",
-  "description": "Streaming musik Indonesia",
+  "description": "Temukan dan putar video musik dari YouTube",
   "start_url": "/",
   "scope": "/",
   "display": "standalone",
