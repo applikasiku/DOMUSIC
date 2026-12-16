@@ -33,6 +33,27 @@
             -webkit-backdrop-filter: blur(20px);
             border-color: rgba(255, 255, 255, 0.08);
         }
+        /* Header dan navigasi bawah dibuat solid agar konten tidak terlihat menembus. */
+        .solid-app-header {
+            background: #090b12 !important;
+            background-color: #090b12 !important;
+            background-image: linear-gradient(180deg, #0c1020 0%, #090b12 100%) !important;
+            -webkit-backdrop-filter: none !important;
+            backdrop-filter: none !important;
+            border-bottom: 1px solid rgba(255,255,255,.12) !important;
+            box-shadow: 0 8px 24px rgba(0,0,0,.32);
+            isolation: isolate;
+        }
+        .solid-bottom-nav {
+            background: #090b12 !important;
+            background-color: #090b12 !important;
+            background-image: linear-gradient(180deg, #0d1120 0%, #080a10 100%) !important;
+            -webkit-backdrop-filter: none !important;
+            backdrop-filter: none !important;
+            border-top: 1px solid rgba(255,255,255,.14) !important;
+            box-shadow: 0 -8px 24px rgba(0,0,0,.38);
+            isolation: isolate;
+        }
         .pro-card {
             background: linear-gradient(145deg, rgba(28, 28, 36, 0.72), rgba(16, 16, 22, 0.92));
             border: 1px solid rgba(255, 255, 255, 0.07);
@@ -86,7 +107,7 @@
     </div>
 
     <!-- Header Utama -->
-    <header id="main-header" class="sticky top-[33px] z-40 pro-glass border-b px-3.5 py-2 transition-all">
+    <header id="main-header" class="sticky top-[33px] z-40 solid-app-header px-3.5 py-2 transition-all">
         <div class="max-w-7xl mx-auto flex items-center justify-between gap-2">
             <!-- Brand Minimal Navy D Play Logo -->
             <div class="flex items-center gap-2.5 cursor-pointer shrink-0" onclick="switchView('home')">
@@ -174,7 +195,7 @@
     </div>
 
     <!-- Fixed Bottom Navigation Bar -->
-    <nav class="fixed bottom-0 inset-x-0 h-[58px] z-40 pro-glass border-t flex items-center justify-around px-2">
+    <nav id="bottom-navigation" class="fixed bottom-0 inset-x-0 h-[58px] z-40 solid-bottom-nav flex items-center justify-around px-2">
         <button type="button" data-nav="home" onclick="switchView('home')" class="nav-btn flex flex-col items-center justify-center gap-0.5 py-1 px-3 text-white">
             <svg class="w-5 h-5" viewBox="0 0 24 24" fill="currentColor"><path d="M12 3 4 9v12h5v-7h6v7h5V9z"/></svg>
             <span class="text-[10px] font-semibold">Beranda</span>
