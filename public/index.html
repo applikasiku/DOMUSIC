@@ -1436,6 +1436,45 @@
             `;
         }
 
+        // Ambil avatar/logo kanal asli dari YouTube Data API untuk bagian Jelajahi kanal.
+        async function resolveExploreChannelLogos(channels) {
+            const unique = [...new Map((channels || []).map(ch => [ch.handle, ch])).values()];
+            await Promise.all(unique.map(async ch => {
+                const cleanHandle = String(ch.handle || '').replace('@', '').trim();
+                if (!cleanHandle) return;
+                let info = resolvedChannelInfo[ch.handle] || resolvedChannelInfo['@' + cleanHandle];
+                if (!info || !info.avatar) {
+                    try {
+                        const response = await fetch(`/api/youtube/channels?part=id,snippet,contentDetails&forHandle=${encodeURIComponent(cleanHandle)}&_ts=${Date.now()}`, { cache: 'no-store' });
+                        if (!response.ok) return;
+                        const data = await response.json();
+                        const item = data.items?.[0];
+                        if (!item) return;
+                        info = {
+                            ...(info || {}),
+                            channelId: item.id,
+                            uploadsPlaylistId: item.contentDetails?.relatedPlaylists?.uploads || '',
+                            title: item.snippet?.title || ch.name,
+                            avatar: item.snippet?.thumbnails?.high?.url || item.snippet?.thumbnails?.medium?.url || item.snippet?.thumbnails?.default?.url || ''
+                        };
+                        resolvedChannelInfo[ch.handle] = info;
+                        resolvedChannelInfo['@' + cleanHandle] = info;
+                        ch.avatar = info.avatar;
+                    } catch (error) { return; }
+                }
+                if (info?.avatar) {
+                    const imageId = 'channel-avatar-' + String(ch.handle || '').replace(/[^a-zA-Z0-9_-]/g, '');
+                    const img = document.getElementById(imageId);
+                    if (img) {
+                        img.src = info.avatar;
+                        img.classList.remove('hidden');
+                        const fallback = img.parentElement?.querySelector('.channel-avatar-fallback');
+                        if (fallback) fallback.classList.add('hidden');
+                    }
+                }
+            }));
+        }
+
         function renderView() {
             const container = document.getElementById('app-content');
             if (!container) return;
@@ -1483,7 +1522,18 @@
                     <section class="ytm-section">
                         <div class="px-4 mb-3"><h2 class="text-lg sm:text-xl font-extrabold">Jelajahi kanal</h2><p class="text-xs text-zinc-400 mt-0.5">Musik dari kanal yang bisa Anda ikuti</p></div>
                         <div class="flex gap-5 overflow-x-auto no-scrollbar px-4 pb-2">
-                            ${channels.map(ch => `<button onclick="openChannel('${ch.name.replace(/'/g,"")}','${ch.handle}')" class="w-20 shrink-0 flex flex-col items-center gap-2"><span class="w-16 h-16 rounded-full bg-gradient-to-br from-red-600 to-zinc-700 flex items-center justify-center text-xl font-black">${ch.name.charAt(0)}</span><span class="text-xs text-center text-zinc-300 line-clamp-2">${ch.name}</span></button>`).join('')}
+                            ${channels.map(ch => {
+                                const cached = resolvedChannelInfo[ch.handle] || resolvedChannelInfo['@' + String(ch.handle || '').replace('@','')];
+                                const avatar = cached?.avatar || ch.avatar || '';
+                                const safeId = 'channel-avatar-' + String(ch.handle || '').replace(/[^a-zA-Z0-9_-]/g, '');
+                                return `<button type="button" onclick="openChannel('${ch.name.replace(/'/g,"")}','${ch.handle}')" class="w-20 shrink-0 flex flex-col items-center gap-2">
+                                    <span class="w-16 h-16 rounded-full bg-gradient-to-br from-red-600 to-zinc-700 ring-2 ring-white/10 overflow-hidden flex items-center justify-center text-xl font-black">
+                                        <img id="${safeId}" src="${avatar}" alt="Logo kanal ${ch.name}" loading="lazy" class="w-full h-full object-cover ${avatar ? '' : 'hidden'}" onerror="this.classList.add('hidden')">
+                                        <span class="channel-avatar-fallback">${ch.name.charAt(0)}</span>
+                                    </span>
+                                    <span class="text-xs text-center text-zinc-300 line-clamp-2">${ch.name}</span>
+                                </button>`;
+                            }).join('')}
                         </div>
                     </section>
                     <section class="px-4 pt-5 pb-8">
@@ -1492,6 +1542,7 @@
                         <div id="infinite-scroll-sentinel" class="py-6 text-center text-xs text-zinc-500">Gulir untuk memuat lebih banyak dari YouTube.</div>
                     </section>`;
                 setupInfiniteScroll();
+                resolveExploreChannelLogos(channels);
             } else if (currentView === 'explore') {
                 container.innerHTML = `
                     <section class="px-3.5 pt-3">
