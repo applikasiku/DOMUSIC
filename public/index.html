@@ -1,0 +1,1808 @@
+<!DOCTYPE html>
+<html lang="id" class="dark">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+    <meta name="theme-color" content="#050507">
+    <meta name="mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+    <meta name="apple-mobile-web-app-title" content="DO Music PRO">
+    <link id="dynamic-favicon" rel="icon" type="image/svg+xml" href="">
+    <link rel="manifest" href="/manifest.webmanifest">
+    <link id="dynamic-apple-icon" rel="apple-touch-icon" href="">
+    <title>DO Music PRO - Streaming & Audio Engine</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+    <style>
+        body {
+            font-family: 'Plus Jakarta Sans', -apple-system, BlinkMacSystemFont, sans-serif;
+            background-color: #050507;
+            color: #ffffff;
+            overflow-x: hidden;
+            max-width: 100vw;
+            overscroll-behavior-y: contain;
+        }
+        .no-scrollbar::-webkit-scrollbar { display: none; }
+        .no-scrollbar { -ms-overflow-style: none; scrollbar-width: none; }
+        .pro-glass {
+            background: rgba(12, 12, 16, 0.88);
+            backdrop-filter: blur(20px);
+            -webkit-backdrop-filter: blur(20px);
+            border-color: rgba(255, 255, 255, 0.08);
+        }
+        .pro-card {
+            background: linear-gradient(145deg, rgba(28, 28, 36, 0.72), rgba(16, 16, 22, 0.92));
+            border: 1px solid rgba(255, 255, 255, 0.07);
+            transition: transform 0.2s ease, border-color 0.2s ease, background 0.2s ease;
+        }
+        .pro-card:hover {
+            border-color: rgba(255, 255, 255, 0.18);
+        }
+        @keyframes eqWave {
+            0%, 100% { height: 25%; }
+            50% { height: 100%; }
+        }
+        .eq-bar { animation: eqWave 0.75s ease-in-out infinite; }
+    </style>
+    <script>
+        function buildMinimalNavyDPlaySvgDataUrl() {
+            const svg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 200 200">
+                <path d="M36 22 H102 C154 22 184 54 184 100 C184 146 154 178 102 178 H36 C28 178 22 172 22 164 V36 C22 28 28 22 36 22 Z" fill="#071D6B"/>
+                <path d="M118 46 H138 C143 46 146 49 146 54 V112 C146 142 124 162 94 162 C64 162 42 141 42 112 C42 83 64 63 94 63 C103 63 111 65 118 69 V46 Z" fill="#FFFFFF"/>
+                <path d="M78 86 C78 81.5 83 78.8 86.8 81.2 L123 104.2 C126.5 106.4 126.5 111.6 123 113.8 L86.8 136.8 C83 139.2 78 136.5 78 132 Z" fill="#FF0000"/>
+            </svg>`;
+            return 'data:image/svg+xml;charset=UTF-8,' + encodeURIComponent(svg);
+        }
+
+        const BRAND_LOGO_URL = buildMinimalNavyDPlaySvgDataUrl();
+
+        (function applyBrandIconsImmediately() {
+            const fav = document.getElementById('dynamic-favicon');
+            const apple = document.getElementById('dynamic-apple-icon');
+            if (fav) fav.href = BRAND_LOGO_URL;
+            if (apple) apple.href = BRAND_LOGO_URL;
+        })();
+
+        window.handleBrandLogoError = function(imgEl) {
+            if (!imgEl) return;
+            imgEl.src = BRAND_LOGO_URL;
+        };
+    </script>
+</head>
+<body class="bg-[#050507] text-white antialiased selection:bg-[#ff0033] selection:text-white">
+    <!-- PWA Install Strip -->
+    <div id="pwa-install-banner" class="sticky top-0 z-50 bg-gradient-to-r from-[#071D6B] via-blue-800 to-[#ff0033] text-white px-3.5 py-1.5 flex items-center justify-between gap-2 text-xs shadow-md">
+        <div class="flex items-center gap-2 min-w-0">
+            <img id="banner-brand-logo" src="" alt="D Play" class="w-4 h-4 rounded object-contain bg-white p-[1px] shrink-0">
+            <span class="font-bold truncate">DO Music PRO • Streaming Trending Indonesia & Official Artis</span>
+        </div>
+        <div class="flex items-center gap-1.5 shrink-0">
+            <button type="button" id="pwa-install-btn" onclick="triggerPwaInstall()" class="px-2.5 py-0.5 rounded-full bg-white text-[#071D6B] font-black text-[11px] hover:bg-gray-100 transition">Install</button>
+            <button type="button" onclick="dismissPwaBanner()" class="text-white/80 hover:text-white px-1 font-bold" aria-label="Tutup">✕</button>
+        </div>
+    </div>
+
+    <!-- Header Utama -->
+    <header id="main-header" class="sticky top-[33px] z-40 pro-glass border-b px-3.5 py-2 transition-all">
+        <div class="max-w-7xl mx-auto flex items-center justify-between gap-2">
+            <!-- Brand Minimal Navy D Play Logo -->
+            <div class="flex items-center gap-2.5 cursor-pointer shrink-0" onclick="switchView('home')">
+                <div class="w-10 h-10 rounded-xl bg-white overflow-hidden flex items-center justify-center shadow-lg shadow-blue-900/40 ring-1 ring-white/30 p-0.5">
+                    <svg class="w-full h-full" viewBox="0 0 200 200" aria-label="Minimal Navy D Play Logo">
+                        <path d="M36 22 H102 C154 22 184 54 184 100 C184 146 154 178 102 178 H36 C28 178 22 172 22 164 V36 C22 28 28 22 36 22 Z" fill="#071D6B"/>
+                        <path d="M118 46 H138 C143 46 146 49 146 54 V112 C146 142 124 162 94 162 C64 162 42 141 42 112 C42 83 64 63 94 63 C103 63 111 65 118 69 V46 Z" fill="#FFFFFF"/>
+                        <path d="M78 86 C78 81.5 83 78.8 86.8 81.2 L123 104.2 C126.5 106.4 126.5 111.6 123 113.8 L86.8 136.8 C83 139.2 78 136.5 78 132 Z" fill="#FF0000"/>
+                    </svg>
+                </div>
+                <div class="leading-none">
+                    <div class="flex items-center gap-1.5">
+                        <span class="font-black text-base tracking-tight text-white">Music</span>
+                        <span class="px-1.5 py-0.5 text-[9px] font-black uppercase tracking-wider rounded bg-gradient-to-r from-[#071D6B] to-blue-600 text-white border border-blue-400/30">PRO</span>
+                    </div>
+                    <p class="text-[10px] text-emerald-400 font-medium flex items-center gap-1 mt-0.5">
+                        <span class="w-1.5 h-1.5 rounded-full bg-emerald-400 animate-pulse"></span>
+                        <span id="live-sync-status-label">Trending ID Live</span>
+                    </p>
+                </div>
+            </div>
+
+            <!-- Kontrol Header Kanan -->
+            <div class="flex items-center gap-1.5 shrink-0">
+                <button type="button" onclick="syncRealtimeIndonesianMusic(true)" title="Perbarui Trending Sekarang" class="px-2.5 py-1.5 rounded-xl bg-white/10 hover:bg-white/15 border border-white/10 text-[11px] font-bold text-white flex items-center gap-1.5 active:scale-95 transition">
+                    <svg id="realtime-sync-icon" class="w-3.5 h-3.5 text-emerald-400" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3"><path d="M21 12a9 9 0 1 1-2.64-6.36"/><path d="M21 3v6h-6"/></svg>
+                    <span id="live-countdown-badge" class="hidden sm:inline font-mono text-[10px] text-gray-300">45s</span>
+                </button>
+                <button type="button" onclick="switchView('explore')" aria-label="Cari Musik" class="w-8 h-8 rounded-xl bg-white/10 hover:bg-white/15 flex items-center justify-center text-white active:scale-95 transition">
+                    <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>
+                </button>
+                <button type="button" onclick="openQueueModal()" aria-label="Antrean Putar" class="relative w-8 h-8 rounded-xl bg-white/10 hover:bg-white/15 flex items-center justify-center text-white active:scale-95 transition">
+                    <svg class="w-4 h-4" viewBox="0 0 24 24" fill="currentColor"><path d="M3 10h11v2H3zm0-4h11v2H3zm0 8h7v2H3zm13-1v8l6-4z"/></svg>
+                </button>
+                <button type="button" onclick="openChannel('DO Music Indonesia', '@DOMusicID')" class="w-8 h-8 rounded-xl bg-white p-[1.5px] active:scale-95 transition overflow-hidden">
+                    <svg class="w-full h-full" viewBox="0 0 200 200" aria-label="Profil D Play">
+                        <path d="M36 22 H102 C154 22 184 54 184 100 C184 146 154 178 102 178 H36 C28 178 22 172 22 164 V36 C22 28 28 22 36 22 Z" fill="#071D6B"/>
+                        <path d="M118 46 H138 C143 46 146 49 146 54 V112 C146 142 124 162 94 162 C64 162 42 141 42 112 C42 83 64 63 94 63 C103 63 111 65 118 69 V46 Z" fill="#FFFFFF"/>
+                        <path d="M78 86 C78 81.5 83 78.8 86.8 81.2 L123 104.2 C126.5 106.4 126.5 111.6 123 113.8 L86.8 136.8 C83 139.2 78 136.5 78 132 Z" fill="#FF0000"/>
+                    </svg>
+                </button>
+            </div>
+        </div>
+
+        <!-- Mood Chips Strip -->
+        <div id="mood-chips-bar" class="max-w-7xl mx-auto flex items-center gap-1.5 overflow-x-auto no-scrollbar pt-2"></div>
+    </header>
+
+    <!-- Main Scrollable Viewport -->
+    <section id="youtube-playback-panel" class="hidden max-w-xl mx-auto px-3 pt-3"><div class="rounded-2xl overflow-hidden border border-white/10 bg-black shadow-xl"><div class="aspect-video w-full"><div id="yt-hidden-player" class="w-full h-full"></div></div><p class="px-3 py-2 text-[10px] text-gray-400">Pemutaran YouTube mengikuti kontrol dan kebijakan YouTube.</p></div></section>
+    <main id="app-content" class="max-w-7xl mx-auto pb-[155px] min-h-screen"></main>
+
+    <!-- Floating Mini Player -->
+    <div id="mini-player" class="fixed bottom-[64px] left-2 right-2 md:left-auto md:right-4 md:w-[420px] z-40 pro-glass border rounded-2xl shadow-2xl overflow-hidden">
+        <div class="w-full h-[3px] bg-white/10 cursor-pointer" onclick="seekAudio(event)">
+            <div id="mini-progress" class="h-full bg-gradient-to-r from-[#ff0033] via-rose-500 to-amber-400 w-0 transition-all duration-200"></div>
+        </div>
+        <div class="px-3 py-2 flex items-center justify-between gap-2.5">
+            <div onclick="openFullPlayer()" class="flex items-center gap-2.5 min-w-0 flex-1 cursor-pointer">
+                <div class="relative w-10 h-10 rounded-xl overflow-hidden bg-zinc-900 shrink-0 border border-white/10">
+                    <img id="mini-cover" src="https://i.ytimg.com/vi/kJQP7kiw5Fk/hqdefault.jpg" alt="Cover" class="w-full h-full object-cover">
+                    <div id="mini-eq-overlay" class="hidden absolute inset-0 bg-black/55 items-end justify-center gap-0.5 p-2">
+                        <span class="w-1 bg-[#ff0033] rounded-full eq-bar" style="animation-delay:0s"></span>
+                        <span class="w-1 bg-amber-400 rounded-full eq-bar" style="animation-delay:0.2s"></span>
+                        <span class="w-1 bg-[#ff0033] rounded-full eq-bar" style="animation-delay:0.4s"></span>
+                    </div>
+                </div>
+                <div class="min-w-0 flex-1">
+                    <h4 id="mini-title" class="text-xs font-bold text-white truncate">Memuat Trending Indonesia...</h4>
+                    <p id="mini-artist" class="text-[11px] text-gray-400 truncate">DO Music PRO</p>
+                </div>
+            </div>
+            <div class="flex items-center gap-1 shrink-0">
+                <button type="button" onclick="prevSong()" aria-label="Sebelumnya" class="w-8 h-8 rounded-full hover:bg-white/10 flex items-center justify-center text-gray-300 active:scale-90">
+                    <svg class="w-4 h-4" viewBox="0 0 24 24" fill="currentColor"><path d="M6 6h2v12H6zm3.5 6 8.5 6V6z"/></svg>
+                </button>
+                <button type="button" onclick="togglePlay()" aria-label="Putar atau Jeda" class="w-9 h-9 rounded-full bg-white text-black flex items-center justify-center shadow-md active:scale-90">
+                    <svg id="mini-play-icon" class="w-4 h-4 ml-0.5" viewBox="0 0 24 24" fill="currentColor"><path d="M8 5v14l11-7z"/></svg>
+                </button>
+                <button type="button" onclick="nextSong()" aria-label="Berikutnya" class="w-8 h-8 rounded-full hover:bg-white/10 flex items-center justify-center text-gray-300 active:scale-90">
+                    <svg class="w-4 h-4" viewBox="0 0 24 24" fill="currentColor"><path d="M6 18l8.5-6L6 6v12zM16 6v12h2V6h-2z"/></svg>
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Fixed Bottom Navigation Bar -->
+    <nav class="fixed bottom-0 inset-x-0 h-[58px] z-40 pro-glass border-t flex items-center justify-around px-2">
+        <button type="button" data-nav="home" onclick="switchView('home')" class="nav-btn flex flex-col items-center justify-center gap-0.5 py-1 px-3 text-white">
+            <svg class="w-5 h-5" viewBox="0 0 24 24" fill="currentColor"><path d="M12 3 4 9v12h5v-7h6v7h5V9z"/></svg>
+            <span class="text-[10px] font-semibold">Beranda</span>
+        </button>
+        <button type="button" data-nav="explore" onclick="switchView('explore')" class="nav-btn flex flex-col items-center justify-center gap-0.5 py-1 px-3 text-gray-400">
+            <svg class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>
+            <span class="text-[10px] font-semibold">Telusuri</span>
+        </button>
+        <button type="button" data-nav="library" onclick="switchView('library')" class="nav-btn flex flex-col items-center justify-center gap-0.5 py-1 px-3 text-gray-400">
+            <svg class="w-5 h-5" viewBox="0 0 24 24" fill="currentColor"><path d="M4 6H2v14c0 1.1.9 2 2 2h14v-2H4V6zm16-4H8c-1.1 0-2 .9-2 2v12c0 1.1.9 2 2 2h12c1.1 0 2-.9 2-2V4c0-1.1-.9-2-2-2zm-8 12.5v-9l6 4.5-6 4.5z"/></svg>
+            <span class="text-[10px] font-semibold">Koleksi</span>
+        </button>
+        <button type="button" data-nav="pro" onclick="switchView('pro')" class="nav-btn flex flex-col items-center justify-center gap-0.5 py-1 px-3 text-gray-400">
+            <svg class="w-5 h-5" viewBox="0 0 24 24" fill="currentColor"><path d="m12 2 2.9 6.26L22 9.27l-5 4.87 1.18 6.88L12 17.77l-6.18 3.25L7 14.14 2 9.27l7.1-1.01L12 2z"/></svg>
+            <span class="text-[10px] font-semibold">PRO Studio</span>
+        </button>
+    </nav>
+    <audio id="native-audio-player" preload="metadata" playsinline></audio>
+    <div id="pro-modals-root"></div>
+    <div id="toast-box" class="fixed top-24 left-1/2 -translate-x-1/2 z-[70] px-4 py-2 rounded-full bg-zinc-900/95 border border-white/15 text-xs font-semibold text-white shadow-2xl opacity-0 pointer-events-none transition-opacity duration-200"></div>
+
+    <script>
+        const YT_API_BASE = "/api/youtube";
+        const nativeAudio = document.getElementById("native-audio-player");
+        // Kosongkan data palsu; seluruh lagu murni dimuat secara real-time dari YouTube Data API v3
+        const INITIAL_INDONESIAN_SONGS = [];
+
+        const PRIORITY_CHANNELS = [
+            { handle: "@Rockersenja", name: "Rocker Senja", query: "Rockersenja", tag: "Rock & Indie" },
+            { handle: "@DENSKA69", name: "DENSKA69", query: "DENSKA69", tag: "Ska & Reggae" },
+            { handle: "@purbalinkmedia", name: "Purbalink Media", query: "purbalinkmedia", tag: "Musik Lokal" },
+            { handle: "@lambedowerremix", name: "Lambe Dower Remix", query: "lambedowerremix", tag: "DJ Remix" }
+        ];
+
+        const OFFICIAL_INDONESIAN_ARTIST_CHANNELS = [
+            { handle: "@MusicaStudios", name: "Musica Studios", query: "Musica Studios official music video", tag: "Label Official" },
+            { handle: "@TrinityOptimaProduction", name: "Trinity Optima", query: "Trinity Optima Production official music video", tag: "Label Official" },
+            { handle: "@AquariusMusikindo", name: "Aquarius Musikindo", query: "Aquarius Musikindo official video", tag: "Label Official" },
+            { handle: "@SonyMusicID", name: "Sony Music Indonesia", query: "Sony Music Entertainment Indonesia official", tag: "Label Official" },
+            { handle: "@UniversalMusicIndonesia", name: "Universal Music ID", query: "Universal Music Indonesia official", tag: "Label Official" },
+            { handle: "@HITSRecords", name: "HITS Records", query: "HITS Records official music video", tag: "Label Official" },
+            { handle: "@NAGASWARA", name: "NAGASWARA Official", query: "NAGASWARA official music video", tag: "Pop & Dangdut" },
+            { handle: "@PelangiRecords", name: "Pelangi Records", query: "Pelangi Records official music video", tag: "Label Official" },
+            { handle: "@AscadaMusik", name: "Ascada Musik", query: "Ascada Musik official music video", tag: "Label Official" },
+            { handle: "@Tulus", name: "TULUS", query: "TULUS official music video", tag: "Pop Artis" },
+            { handle: "@DennyCaknan", name: "Denny Caknan", query: "Denny Caknan official music video", tag: "Pop Jawa" },
+            { handle: "@MahaliniRaharja", name: "Mahalini", query: "Mahalini official music video", tag: "Pop Artis" },
+            { handle: "@TiaraAndini", name: "Tiara Andini", query: "Tiara Andini official music video", tag: "Pop Artis" },
+            { handle: "@LyodraOfficial", name: "Lyodra", query: "Lyodra official music video", tag: "Pop Artis" },
+            { handle: "@sheilaon7tv", name: "Sheila On 7", query: "Sheila On 7 official music video", tag: "Band Legendaris" },
+            { handle: "@VIDEODewa19", name: "Dewa 19", query: "Dewa 19 official music video", tag: "Band Legendaris" },
+            { handle: "@NOAH_ID", name: "NOAH Official", query: "NOAH official music video", tag: "Band Legendaris" },
+            { handle: "@NDXAKAOfficial", name: "NDX A.K.A", query: "NDX AKA official music video", tag: "HipHop Dangdut" },
+            { handle: "@GuyonWatonOfficial", name: "Guyon Waton", query: "Guyon Waton official music video", tag: "Pop Jawa" },
+            { handle: "@FourtwntyMusic", name: "Fourtwnty", query: "Fourtwnty official music video", tag: "Indie Folk" },
+            { handle: "@FiersaBesari", name: "Fiersa Besari", query: "Fiersa Besari official music video", tag: "Indie Folk" },
+            { handle: "@NadinAmizah", name: "Nadin Amizah", query: "Nadin Amizah official music video", tag: "Indie Pop" },
+            { handle: "@Bernadya", name: "Bernadya", query: "Bernadya official music video", tag: "Pop Artis" },
+            { handle: "@SalPriadi", name: "Sal Priadi", query: "Sal Priadi official music video", tag: "Pop Alternatif" },
+            { handle: "@Hindia", name: "Hindia", query: "Hindia official music video", tag: "Indie Rock" },
+            { handle: "@RizkyFebian", name: "Rizky Febian", query: "Rizky Febian official music video", tag: "Pop R&B" },
+            { handle: "@JudikaOfficial", name: "Judika", query: "Judika official music video", tag: "Pop Vokal" },
+            { handle: "@RossaOfficial", name: "Rossa", query: "Rossa official music video", tag: "Diva Pop" },
+            { handle: "@AfganOfficial", name: "Afgan", query: "Afgan official music video", tag: "Pop R&B" },
+            { handle: "@YuraYunita", name: "Yura Yunita", query: "Yura Yunita official music video", tag: "Pop Artis" },
+            { handle: "@HappyAsmaraMusic", name: "Happy Asmara", query: "Happy Asmara official music video", tag: "Pop Jawa" },
+            { handle: "@GildCoustic", name: "GildCoustic", query: "GildCoustic official music video", tag: "Pop Jawa" },
+            { handle: "@JuicyLuicy", name: "Juicy Luicy", query: "Juicy Luicy official music video", tag: "Pop Band" },
+            { handle: "@MaliqMusic", name: "MALIQ & D'Essentials", query: "MALIQ & D'Essentials official music video", tag: "Soul & Jazz" },
+            { handle: "@SlankMusic", name: "SLANK", query: "Slank official music video", tag: "Rock Legendaris" },
+            { handle: "@IwanFalsOfficial", name: "Iwan Fals", query: "Iwan Fals official music video", tag: "Legenda Musik" }
+        ];
+
+        const MUSIC_GENRES_CATALOG = [
+            { name: "Trending Hits ID", subtitle: "Tangga lagu terpopuler", query: "lagu trending indonesia terbaru", gradient: "from-rose-600 via-red-600 to-orange-600" },
+            { name: "Pop Indonesia", subtitle: "Galau & romantis", query: "lagu pop indonesia terbaru official", gradient: "from-blue-600 via-indigo-600 to-violet-700" },
+            { name: "Dangdut Koplo", subtitle: "Ambyar & joget live", query: "dangdut koplo live musik indonesia", gradient: "from-amber-500 via-orange-600 to-red-700" },
+            { name: "Rock & Indie", subtitle: "Rocker Senja & indie", query: "musik rock indie indonesia terbaru", gradient: "from-zinc-700 via-stone-800 to-red-900" },
+            { name: "Ska & Reggae", subtitle: "DENSKA69 & ska indo", query: "lagu ska reggae indonesia terbaru", gradient: "from-emerald-600 via-teal-600 to-cyan-800" },
+            { name: "Jawa & Campursari", subtitle: "Pop Jawa & ambyar", query: "lagu jawa viral terbaru official", gradient: "from-purple-600 via-fuchsia-700 to-pink-800" },
+            { name: "DJ Remix Viral", subtitle: "Lambe Dower & jedag jedug", query: "dj remix viral indonesia full bass", gradient: "from-cyan-500 via-sky-600 to-blue-800" },
+            { name: "Akustik & Santai", subtitle: "Kopi senja & akustik", query: "musik akustik indonesia santai", gradient: "from-orange-500 via-amber-600 to-yellow-700" }
+        ];
+
+        // Core Application State
+        let songsDB = [...INITIAL_INDONESIAN_SONGS];
+        let priorityChannelSongs = [];
+        let officialArtistSongs = [];
+        let channelPageVideos = [];
+        let resolvedChannelInfo = {};
+        let isLoadingChannelVideos = false;
+        let currentSong = null;
+        let isPlaying = false;
+
+        // Utility & Anti-Shorts Duration Filter Helpers
+        function showToast(msg) {
+            const box = document.getElementById('toast-box');
+            if (!box) return;
+            box.textContent = msg;
+            box.classList.remove('opacity-0');
+            clearTimeout(box._toastTimer);
+            box._toastTimer = setTimeout(() => box.classList.add('opacity-0'), 2600);
+        }
+
+        function handleImgError(imgEl, videoId, title = '', artist = '') {
+            if (!imgEl) return;
+            const step = Number(imgEl.dataset.fallbackStep || 0);
+            if (step === 0 && videoId) {
+                imgEl.dataset.fallbackStep = '1';
+                imgEl.src = `https://i.ytimg.com/vi/${videoId}/mqdefault.jpg`;
+                return;
+            }
+            if (step === 1 && videoId) {
+                imgEl.dataset.fallbackStep = '2';
+                imgEl.src = `https://i.ytimg.com/vi/${videoId}/default.jpg`;
+                return;
+            }
+            const parent = imgEl.parentElement;
+            if (parent) {
+                parent.innerHTML = `
+                    <div class="w-full h-full bg-gradient-to-br from-zinc-800 via-zinc-900 to-black p-2.5 flex flex-col justify-between border border-white/10">
+                        <span class="inline-flex items-center gap-1 text-[9px] font-black uppercase tracking-wider text-[#ff0033]">♫ AUDIO TRACK</span>
+                        <div class="min-w-0">
+                            <div class="text-[11px] font-extrabold text-white line-clamp-2 leading-tight">${title || 'Musik Indonesia'}</div>
+                            <div class="text-[9px] text-gray-400 truncate mt-0.5">${artist || 'DO Music PRO'}</div>
+                        </div>
+                    </div>
+                `;
+            }
+        }
+
+        function parseIsoDurationToSeconds(iso) {
+            if (!iso || typeof iso !== 'string') return 180;
+            const match = iso.match(/PT(?:(\d+)H)?(?:(\d+)M)?(?:(\d+)S)?/);
+            if (!match) return 180;
+            const hours = parseInt(match[1] || '0', 10);
+            const mins = parseInt(match[2] || '0', 10);
+            const secs = parseInt(match[3] || '0', 10);
+            return hours * 3600 + mins * 60 + secs;
+        }
+
+        function formatSecondsToDuration(totalSeconds) {
+            if (!totalSeconds || totalSeconds <= 0) return '';
+            const h = Math.floor(totalSeconds / 3600);
+            const m = Math.floor((totalSeconds % 3600) / 60);
+            const s = totalSeconds % 60;
+            if (h > 0) return `${h}:${String(m).padStart(2, '0')}:${String(s).padStart(2, '0')}`;
+            return `${m}:${String(s).padStart(2, '0')}`;
+        }
+
+        function isShortVideoText(title = '', description = '') {
+            const combined = `${title} ${description}`.toLowerCase();
+            return combined.includes('#shorts') || combined.includes('#short') || combined.includes('/shorts/');
+        }
+
+        async function filterOutShortsAndEnrichDuration(items) {
+            if (!Array.isArray(items) || !items.length) return [];
+            const preFiltered = items.filter(it => it && it.id && !isShortVideoText(it.title, it.description));
+            if (!preFiltered.length) return [];
+            try {
+                const ids = preFiltered.slice(0, 50).map(it => it.id).join(',');
+                const url = `/api/youtube/videos?part=contentDetails,snippet&id=${ids}&_ts=${Date.now()}`;
+                const res = await fetch(url, { cache: 'no-store' });
+                if (res.ok) {
+                    const data = await res.json();
+                    const detailMap = new Map();
+                    (data.items || []).forEach(v => {
+                        const secs = parseIsoDurationToSeconds(v.contentDetails?.duration);
+                        const shortByText = isShortVideoText(v.snippet?.title, v.snippet?.description);
+                        detailMap.set(v.id, { secs, shortByText });
+                    });
+                    return preFiltered.filter(it => {
+                        const info = detailMap.get(it.id);
+                        if (!info) return true;
+                        if (info.shortByText || info.secs <= 75) return false;
+                        it.duration = formatSecondsToDuration(info.secs);
+                        return true;
+                    });
+                }
+            } catch (e) {}
+            return preFiltered;
+        }
+
+        // Native audio is the supported background-playback path for licensed R2 tracks.
+        // Do not use silent keep-alive audio or attempt to restart YouTube when the page is hidden.
+        document.addEventListener('visibilitychange', () => {
+            if (isPlaying) updateMediaSession();
+        });
+
+        function setupPwaManifestAndSw() {
+            if ('serviceWorker' in navigator && location.protocol.startsWith('http')) {
+                navigator.serviceWorker.register('/sw.js').catch(err => console.warn('Service worker registration failed:', err));
+            }
+        }
+
+        window.addEventListener('beforeinstallprompt', (e) => {
+            e.preventDefault();
+            deferredPwaPrompt = e;
+        });
+
+        async function triggerPwaInstall() {
+            if (deferredPwaPrompt) {
+                deferredPwaPrompt.prompt();
+                await deferredPwaPrompt.userChoice;
+                deferredPwaPrompt = null;
+                dismissPwaBanner();
+            } else {
+                showToast("Ketuk menu browser (⋮) lalu pilih 'Tambahkan ke Layar Utama'");
+            }
+        }
+
+        function dismissPwaBanner() {
+            const banner = document.getElementById('pwa-install-banner');
+            const header = document.getElementById('main-header');
+            if (banner) banner.classList.add('hidden');
+            if (header) header.style.top = '0px';
+        }
+
+        function updateMediaSession() {
+            if (!('mediaSession' in navigator) || !currentSong) return;
+            try {
+                navigator.mediaSession.playbackState = isPlaying ? 'playing' : 'paused';
+                navigator.mediaSession.metadata = new MediaMetadata({
+                    title: currentSong.title || 'Unknown title',
+                    artist: currentSong.artist || 'DO Music PRO',
+                    album: currentSong.album || 'DO Music PRO Indonesia',
+                    artwork: [{ src: currentSong.cover || BRAND_LOGO_URL, sizes: '512x512', type: 'image/jpeg' }]
+                });
+                navigator.mediaSession.setActionHandler('play', () => { if (!isPlaying) togglePlay(); });
+                navigator.mediaSession.setActionHandler('pause', () => { if (isPlaying) togglePlay(); });
+                navigator.mediaSession.setActionHandler('previoustrack', prevSong);
+                navigator.mediaSession.setActionHandler('nexttrack', nextSong);
+                navigator.mediaSession.setActionHandler('seekto', details => {
+                    if (details.seekTime == null) return;
+                    if (currentSong.audioUrl && nativeAudio) nativeAudio.currentTime = details.seekTime;
+                    else if (ytReady && ytPlayer && ytPlayer.seekTo) ytPlayer.seekTo(details.seekTime, true);
+                });
+                if (currentSong.audioUrl && nativeAudio && Number.isFinite(nativeAudio.duration) && nativeAudio.duration > 0 && navigator.mediaSession.setPositionState) {
+                    navigator.mediaSession.setPositionState({ duration: nativeAudio.duration, playbackRate: nativeAudio.playbackRate || 1, position: Math.min(nativeAudio.currentTime || 0, nativeAudio.duration) });
+                }
+            } catch (e) {}
+        }
+
+        // YouTube remains an embedded video player, not a hidden audio-only stream.
+        function loadYouTubePlayerAPI() {
+            if (window.YT && window.YT.Player) { onYouTubeIframeAPIReady(); return; }
+            if (document.querySelector('script[data-youtube-iframe-api]')) return;
+            const tag = document.createElement('script');
+            tag.src = 'https://www.youtube.com/iframe_api';
+            tag.dataset.youtubeIframeApi = 'true';
+            document.head.appendChild(tag);
+        }
+
+        window.onYouTubeIframeAPIReady = function() {
+            try {
+                ytPlayer = new YT.Player('yt-hidden-player', {
+                    height: '100%', width: '100%', videoId: '',
+                    playerVars: { autoplay: 0, controls: 1, playsinline: 1, rel: 0, modestbranding: 1, enablejsapi: 1, origin: window.location.origin },
+                    events: {
+                        onReady: () => { ytReady = true; updatePlayerUI(); },
+                        onStateChange: event => {
+                            if (event.data === YT.PlayerState.PLAYING) { isPlaying = true; updatePlayerUI(); updateMediaSession(); }
+                            else if (event.data === YT.PlayerState.PAUSED) { isPlaying = false; updatePlayerUI(); updateMediaSession(); }
+                            else if (event.data === YT.PlayerState.ENDED) nextSong();
+                        },
+                        onError: event => { isPlaying = false; updatePlayerUI(); updateMediaSession(); const messages = {2:'ID video YouTube tidak valid.',5:'Video tidak dapat diputar di pemutar HTML5.',100:'Video tidak ditemukan atau bersifat privat.',101:'Pemilik video tidak mengizinkan pemutaran embed.',150:'Pemilik video tidak mengizinkan pemutaran embed.'}; showToast(messages[event?.data] || 'Video YouTube tidak dapat diputar. Coba lagu lain.'); }
+                    }
+                });
+            } catch (e) { console.error('YouTube player init failed:', e); }
+        };
+
+        async function loadCloudAudioTracks() {
+            try {
+                const response = await fetch('/api/tracks', { cache: 'no-store' });
+                if (!response.ok) throw new Error('API katalog audio belum tersedia');
+                const payload = await response.json();
+                const mapped = (Array.isArray(payload.tracks) ? payload.tracks : []).map(track => ({
+                    id: 'r2:' + Array.from(track.key).map(ch => ch.codePointAt(0).toString(16)).join('-'),
+                    title: track.title || track.key.split('/').pop().replace(/\\.[^.]+$/, ''),
+                    artist: track.artist || 'DO Music PRO', album: track.album || 'Audio Library',
+                    cover: track.cover || BRAND_LOGO_URL, duration: track.duration || '',
+                    mood: track.genre || 'Audio MP3', source: 'r2', audioUrl: track.audioUrl,
+                    description: track.description || '', channelHandle: 'Audio Library'
+                })).filter(track => track.audioUrl);
+                const known = new Set(songsDB.map(song => song.id));
+                mapped.forEach(track => { if (!known.has(track.id)) songsDB.push(track); });
+                if (mapped.length && !currentSong) currentSong = mapped[0];
+                updatePlayerUI();
+                if (currentView === 'home') renderView();
+            } catch (error) { console.info('Cloud audio library is not connected yet:', error.message); }
+        }
+
+        function pauseOtherPlayer() {
+            if (nativeAudio) nativeAudio.pause();
+            if (ytReady && ytPlayer && typeof ytPlayer.pauseVideo === 'function') { try { ytPlayer.pauseVideo(); } catch (e) {} }
+        }
+
+        async function playSong(songId) {
+            const allPools = [...channelPageVideos, ...officialArtistSongs, ...priorityChannelSongs, ...searchResults, ...songsDB];
+            const found = allPools.find(song => song.id === songId);
+            if (found) currentSong = found;
+            if (!currentSong) return showToast('Lagu belum tersedia di katalog.');
+            pauseOtherPlayer();
+            fallbackProgress = 0;
+            isPlaying = false;
+            updatePlayerUI(); updateMediaSession();
+
+            if (currentSong.audioUrl && nativeAudio) {
+                if (ytReady && ytPlayer && typeof ytPlayer.stopVideo === 'function') { try { ytPlayer.stopVideo(); } catch (e) {} }
+                nativeAudio.src = currentSong.audioUrl;
+                nativeAudio.playbackRate = playbackRate;
+                nativeAudio.load();
+                try {
+                    await nativeAudio.play();
+                    isPlaying = true; updatePlayerUI(); updateMediaSession(); startProgressTracker();
+                } catch (error) {
+                    isPlaying = false; updatePlayerUI(); updateMediaSession();
+                    showToast('Audio tidak dapat diputar. Periksa URL atau izin file audio.');
+                }
+                return;
+            }
+            const panel = document.getElementById('youtube-playback-panel');
+            if (panel) panel.classList.remove('hidden');
+            if (!ytReady || !ytPlayer || typeof ytPlayer.loadVideoById !== 'function') {
+                updatePlayerUI(); return showToast('Pemutar YouTube sedang disiapkan. Coba lagi sebentar.');
+            }
+            try { ytPlayer.loadVideoById(currentSong.id); ytPlayer.setPlaybackRate(playbackRate); ytPlayer.playVideo(); startProgressTracker(); }
+            catch (error) { isPlaying = false; updatePlayerUI(); showToast('YouTube gagal memulai pemutaran.'); }
+        }
+
+        function togglePlay() {
+            if (!currentSong && songsDB.length) return playSong(songsDB[0].id);
+            if (!currentSong) return showToast('Menunggu daftar lagu...');
+            if (currentSong.audioUrl && nativeAudio) {
+                if (nativeAudio.paused) nativeAudio.play().then(() => { isPlaying = true; updatePlayerUI(); updateMediaSession(); }).catch(() => showToast('Ketuk Play lagi untuk mengizinkan audio.'));
+                else { nativeAudio.pause(); isPlaying = false; updatePlayerUI(); updateMediaSession(); }
+                return;
+            }
+            if (!ytReady || !ytPlayer) return showToast('Pemutar YouTube belum siap.');
+            if (isPlaying) ytPlayer.pauseVideo(); else ytPlayer.playVideo();
+        }
+
+        function nextSong() {
+            if (!songsDB.length) return;
+            const idx = currentSong ? songsDB.findIndex(song => song.id === currentSong.id) : -1;
+            playSong(songsDB[(idx + 1) % songsDB.length].id);
+        }
+
+        function prevSong() {
+            if (!songsDB.length) return;
+            const idx = currentSong ? songsDB.findIndex(song => song.id === currentSong.id) : 0;
+            playSong(songsDB[(idx - 1 + songsDB.length) % songsDB.length].id);
+        }
+
+        function seekAudio(event) {
+            const rect = event.currentTarget.getBoundingClientRect();
+            const ratio = Math.max(0, Math.min(1, (event.clientX - rect.left) / rect.width));
+            if (currentSong && currentSong.audioUrl && nativeAudio && Number.isFinite(nativeAudio.duration)) { nativeAudio.currentTime = nativeAudio.duration * ratio; return; }
+            if (ytReady && ytPlayer && typeof ytPlayer.getDuration === 'function') {
+                const duration = ytPlayer.getDuration(); if (duration > 0) ytPlayer.seekTo(duration * ratio, true);
+            }
+        }
+
+        function startProgressTracker() {
+            clearInterval(progressInterval);
+            progressInterval = setInterval(() => {
+                if (!isPlaying || !currentSong) return;
+                let pct = 0;
+                if (currentSong.audioUrl && nativeAudio && nativeAudio.duration > 0) pct = nativeAudio.currentTime / nativeAudio.duration * 100;
+                else if (ytReady && ytPlayer && typeof ytPlayer.getCurrentTime === 'function') {
+                    const current = ytPlayer.getCurrentTime() || 0, duration = ytPlayer.getDuration() || 0;
+                    if (duration > 0) pct = current / duration * 100;
+                }
+                const miniBar = document.getElementById('mini-progress'), fullBar = document.getElementById('full-progress');
+                if (miniBar) miniBar.style.width = `${pct}%`;
+                if (fullBar) fullBar.style.width = `${pct}%`;
+                if (currentSong.audioUrl) updateMediaSession();
+            }, 1000);
+        }
+
+        function updatePlayerUI() {
+            if (!currentSong) return;
+            const youtubePanel = document.getElementById('youtube-playback-panel');
+            if (youtubePanel) youtubePanel.classList.toggle('hidden', !!currentSong.audioUrl);
+            const cover = document.getElementById('mini-cover');
+            const title = document.getElementById('mini-title');
+            const artist = document.getElementById('mini-artist');
+            const playIcon = document.getElementById('mini-play-icon');
+            const eqOverlay = document.getElementById('mini-eq-overlay');
+            const qCount = document.getElementById('header-queue-count');
+            if (cover) { cover.src = currentSong.cover || BRAND_LOGO_URL; cover.onerror = () => handleImgError(cover, currentSong.id, currentSong.title, currentSong.artist); }
+            if (title) title.textContent = currentSong.title;
+            if (artist) artist.textContent = currentSong.artist;
+            if (qCount) qCount.textContent = songsDB.length;
+            if (playIcon) playIcon.innerHTML = isPlaying ? '<path d="M6 5h4v14H6zm8 0h4v14h-4z"/>' : '<path d="M8 5v14l11-7z"/>';
+            if (eqOverlay) { eqOverlay.classList.toggle('hidden', !isPlaying); eqOverlay.classList.toggle('flex', isPlaying); }
+        }
+
+        // Navigation, Mood Filtering & Search
+        function switchView(viewName) {
+            currentView = viewName;
+            document.querySelectorAll('.nav-btn').forEach(btn => {
+                const active = btn.dataset.nav === viewName;
+                btn.classList.toggle('text-white', active);
+                btn.classList.toggle('text-gray-400', !active);
+            });
+            window.scrollTo({ top: 0, behavior: 'smooth' });
+            renderView();
+        }
+
+        function selectMood(mood) {
+            activeMood = mood;
+            renderMoodChips();
+            if (currentView !== 'home') {
+                switchView('home');
+            } else {
+                renderView();
+            }
+        }
+
+        function renderMoodChips() {
+            const bar = document.getElementById('mood-chips-bar');
+            if (!bar) return;
+            const moods = ['Semua', 'Trending', 'Pop Indo', 'Dangdut Koplo', 'Rock & Indie', 'Ska & Reggae', 'Bersantai', 'Senang'];
+            bar.innerHTML = moods.map(m => {
+                const active = activeMood === m;
+                return `<button type="button" onclick="selectMood('${m}')" class="px-3 py-1 rounded-full text-[11px] font-bold shrink-0 transition ${active ? 'bg-white text-black shadow' : 'bg-white/10 text-gray-300 hover:bg-white/15'}">${m}</button>`;
+            }).join('');
+        }
+
+        function setCatalogMode(mode) {
+            catalogViewMode = mode;
+            renderView();
+        }
+
+        function toggleLike(songId, e) {
+            if (e) e.stopPropagation();
+            if (likedSongIds.has(songId)) {
+                likedSongIds.delete(songId);
+                showToast("Dihapus dari Lagu Disukai");
+            } else {
+                likedSongIds.add(songId);
+                showToast("Ditambahkan ke Lagu Disukai");
+            }
+            if (currentView === 'library' || currentView === 'home') renderView();
+        }
+
+        function saveToDefaultPlaylist(songId, e) {
+            if (e) e.stopPropagation();
+            const pl = userPlaylists[0];
+            if (!pl.songs.includes(songId)) {
+                pl.songs.push(songId);
+                showToast(`Disimpan ke "${pl.name}"`);
+            } else {
+                showToast(`Sudah ada di "${pl.name}"`);
+            }
+        }
+
+        function createNewPlaylist() {
+            const input = document.getElementById('new-playlist-name');
+            const name = input ? input.value.trim() : '';
+            if (!name) return showToast("Masukkan nama playlist terlebih dahulu");
+            userPlaylists.unshift({ id: 'pl-' + Date.now(), name, songs: currentSong ? [currentSong.id] : [] });
+            showToast(`Playlist "${name}" dibuat`);
+            renderView();
+        }
+
+        // Hero Slider Controls
+        function goToHeroSlide(idx) {
+            const track = document.getElementById('hero-slider-track');
+            const total = Math.min(5, songsDB.length);
+            if (!track || !total) return;
+            heroIndex = (idx + total) % total;
+            track.style.transform = `translateX(-${heroIndex * 100}%)`;
+            document.querySelectorAll('.hero-dot').forEach((dot, i) => {
+                dot.classList.toggle('w-5', i === heroIndex);
+                dot.classList.toggle('bg-white', i === heroIndex);
+                dot.classList.toggle('w-1.5', i !== heroIndex);
+                dot.classList.toggle('bg-white/40', i !== heroIndex);
+            });
+        }
+
+        function handleHeroTouchStart(e) {
+            heroTouchStartX = e.touches[0].clientX;
+        }
+
+        function handleHeroTouchEnd(e) {
+            const diff = heroTouchStartX - e.changedTouches[0].clientX;
+            if (Math.abs(diff) > 35) {
+                goToHeroSlide(diff > 0 ? heroIndex + 1 : heroIndex - 1);
+            }
+        }
+
+        function startHeroAutoSlide() {
+            clearInterval(heroInterval);
+            heroInterval = setInterval(() => {
+                if (currentView === 'home') goToHeroSlide(heroIndex + 1);
+            }, 5500);
+        }
+
+        // Halaman Channel & Pemuatan Video Langsung dari Channel
+        async function openChannel(channelName, channelHandle = '') {
+            selectedChannelName = channelName || 'DO Music Indonesia';
+            selectedChannelHandle = channelHandle || '';
+            channelPageVideos = [];
+            isLoadingChannelVideos = true;
+            switchView('channel');
+
+            try {
+                const cleanHandle = (selectedChannelHandle || selectedChannelName).replace('@', '').trim();
+                let info = resolvedChannelInfo[selectedChannelHandle] || resolvedChannelInfo['@' + cleanHandle];
+
+                if (!info && cleanHandle) {
+                    const chRes = await fetch(`/api/youtube/channels?part=id,snippet,contentDetails&forHandle=${encodeURIComponent(cleanHandle)}&_ts=${Date.now()}`, { cache: 'no-store' });
+                    if (chRes.ok) {
+                        const chData = await chRes.json();
+                        if (chData.items && chData.items.length) {
+                            const item = chData.items[0];
+                            info = {
+                                channelId: item.id,
+                                uploadsPlaylistId: item.contentDetails?.relatedPlaylists?.uploads || '',
+                                title: item.snippet?.title || selectedChannelName,
+                                avatar: item.snippet?.thumbnails?.high?.url || item.snippet?.thumbnails?.default?.url || ''
+                            };
+                            resolvedChannelInfo['@' + cleanHandle] = info;
+                            selectedChannelName = info.title;
+                        }
+                    }
+                }
+
+                let fetched = [];
+                if (info && info.uploadsPlaylistId) {
+                    const plRes = await fetch(`/api/youtube/playlistItems?part=snippet,contentDetails&playlistId=${info.uploadsPlaylistId}&maxResults=45&_ts=${Date.now()}`, { cache: 'no-store' });
+                    if (plRes.ok) {
+                        const plData = await plRes.json();
+                        if (plData.items && plData.items.length) {
+                            fetched = plData.items
+                                .filter(it => it.contentDetails?.videoId || it.snippet?.resourceId?.videoId)
+                                .map(it => {
+                                    const vid = it.contentDetails?.videoId || it.snippet?.resourceId?.videoId;
+                                    return {
+                                        id: vid,
+                                        title: it.snippet.title,
+                                        description: it.snippet.description || '',
+                                        artist: it.snippet.videoOwnerChannelTitle || selectedChannelName,
+                                        channelHandle: selectedChannelHandle || ('@' + cleanHandle),
+                                        views: selectedChannelHandle || selectedChannelName,
+                                        duration: '',
+                                        mood: 'Channel Official',
+                                        cover: it.snippet.thumbnails?.high?.url || it.snippet.thumbnails?.medium?.url || `https://i.ytimg.com/vi/${vid}/hqdefault.jpg`
+                                    };
+                                });
+                        }
+                    }
+                }
+
+                if (fetched.length < 15) {
+                    const q = `${selectedChannelName} official music video`;
+                    const sRes = await fetch(`/api/youtube/search?part=snippet&type=video&videoDuration=medium&order=relevance&maxResults=35&q=${encodeURIComponent(q)}&_ts=${Date.now()}`, { cache: 'no-store' });
+                    if (sRes.ok) {
+                        const sData = await sRes.json();
+                        if (sData.items && sData.items.length) {
+                            const extra = sData.items.filter(i => i.id?.videoId).map(i => ({
+                                id: i.id.videoId,
+                                title: i.snippet.title,
+                                description: i.snippet.description || '',
+                                artist: i.snippet.channelTitle || selectedChannelName,
+                                channelHandle: selectedChannelHandle,
+                                views: selectedChannelHandle || selectedChannelName,
+                                duration: '',
+                                mood: 'Channel Official',
+                                cover: i.snippet.thumbnails?.high?.url || i.snippet.thumbnails?.medium?.url || `https://i.ytimg.com/vi/${i.id.videoId}/hqdefault.jpg`
+                            }));
+                            fetched = [...fetched, ...extra];
+                        }
+                    }
+                }
+
+                fetched = await filterOutShortsAndEnrichDuration(fetched);
+
+                if (fetched.length) {
+                    const seenCh = new Set();
+                    channelPageVideos = fetched.filter(item => {
+                        if (seenCh.has(item.id)) return false;
+                        seenCh.add(item.id);
+                        return true;
+                    });
+                    if (!currentSong) currentSong = channelPageVideos[0];
+                    const existingIds = new Set(songsDB.map(s => s.id));
+                    const freshForQueue = channelPageVideos.filter(s => !existingIds.has(s.id));
+                    if (freshForQueue.length) {
+                        songsDB = [...freshForQueue, ...songsDB];
+                    }
+                }
+            } catch (e) {}
+            isLoadingChannelVideos = false;
+            if (currentView === 'channel') {
+                renderView();
+            }
+        }
+
+        // Fetch Katalog Lengkap (Hits Terpopuler + Rilisan + Album) dari Channel Official Artis & Label Indonesia
+        let officialBatchCursor = 0;
+        let isLoadingOfficialMore = false;
+        const OFFICIAL_ORDER_MODES = ['relevance', 'viewCount', 'date'];
+        let officialOrderIndex = 0;
+
+        async function fetchOfficialIndonesianArtistsRealtime(batchSize = 8, showFeedback = false) {
+            if (isLoadingOfficialMore) return;
+            isLoadingOfficialMore = true;
+            if (showFeedback) showToast('Memuat lebih banyak katalog Official Artis Indonesia...');
+
+            const selectedSlice = [];
+            for (let i = 0; i < batchSize; i++) {
+                selectedSlice.push(OFFICIAL_INDONESIAN_ARTIST_CHANNELS[(officialBatchCursor + i) % OFFICIAL_INDONESIAN_ARTIST_CHANNELS.length]);
+            }
+            officialBatchCursor = (officialBatchCursor + batchSize) % OFFICIAL_INDONESIAN_ARTIST_CHANNELS.length;
+            const orderMode = OFFICIAL_ORDER_MODES[officialOrderIndex % OFFICIAL_ORDER_MODES.length];
+            officialOrderIndex++;
+
+            const collectedOfficial = [];
+            await Promise.all(selectedSlice.map(async (art) => {
+                try {
+                    const searchUrl = `/api/youtube/search?part=snippet&type=video&videoDuration=medium&videoCategoryId=10&order=${orderMode}&maxResults=12&q=${encodeURIComponent(art.query)}&_ts=${Date.now()}`;
+                    const res = await fetch(searchUrl, { cache: 'no-store' });
+                    if (res.ok) {
+                        const data = await res.json();
+                        const raw = (data.items || []).filter(item => item.id?.videoId).map(item => ({
+                            id: item.id.videoId,
+                            title: item.snippet.title,
+                            description: item.snippet.description || '',
+                            artist: item.snippet.channelTitle || art.name,
+                            channelHandle: art.handle,
+                            views: `${art.name} • Official`,
+                            duration: '',
+                            mood: 'Pop Indo',
+                            isOfficialArtist: true,
+                            cover: item.snippet.thumbnails?.high?.url || item.snippet.thumbnails?.medium?.url || `https://i.ytimg.com/vi/${item.id.videoId}/hqdefault.jpg`
+                        }));
+                        const clean = await filterOutShortsAndEnrichDuration(raw);
+                        collectedOfficial.push(...clean);
+                    }
+                } catch (e) {}
+            }));
+
+            if (collectedOfficial.length) {
+                collectedOfficial.sort(() => Math.random() - 0.5);
+                const combined = [...officialArtistSongs, ...collectedOfficial];
+                const seen = new Set();
+                officialArtistSongs = combined.filter(item => {
+                    if (seen.has(item.id)) return false;
+                    seen.add(item.id);
+                    return true;
+                }).slice(0, 300);
+
+                if (!currentSong && officialArtistSongs.length) currentSong = officialArtistSongs[0];
+                const existingIds = new Set(songsDB.map(s => s.id));
+                const freshForDb = officialArtistSongs.filter(s => !existingIds.has(s.id));
+                if (freshForDb.length) {
+                    songsDB = [...songsDB, ...freshForDb];
+                }
+            }
+
+            isLoadingOfficialMore = false;
+            if (showFeedback && currentView === 'home') {
+                renderView();
+                showToast(`Total ${officialArtistSongs.length} katalog Official Artis dimuat!`);
+            }
+        }
+
+        // Fetch Video Terbaru dari Channel Prioritas (@Rockersenja, @DENSKA69, @purbalinkmedia, @lambedowerremix) tanpa cache
+        async function fetchPriorityChannelsRealtime() {
+            const collected = [];
+            for (const ch of PRIORITY_CHANNELS) {
+                try {
+                    let info = resolvedChannelInfo[ch.handle];
+                    if (!info) {
+                        const handleUrl = `/api/youtube/channels?part=id,snippet,contentDetails&forHandle=${encodeURIComponent(ch.handle.replace('@', ''))}&_ts=${Date.now()}`;
+                        const chRes = await fetch(handleUrl, { cache: 'no-store' });
+                        if (chRes.ok) {
+                            const chData = await chRes.json();
+                            if (chData.items && chData.items.length) {
+                                const cItem = chData.items[0];
+                                info = {
+                                    channelId: cItem.id,
+                                    uploadsPlaylistId: cItem.contentDetails?.relatedPlaylists?.uploads || '',
+                                    title: cItem.snippet?.title || ch.name,
+                                    avatar: cItem.snippet?.thumbnails?.high?.url || cItem.snippet?.thumbnails?.default?.url || ''
+                                };
+                                ch.name = info.title;
+                                ch.avatar = info.avatar;
+                                resolvedChannelInfo[ch.handle] = info;
+                            }
+                        }
+                    }
+
+                    let channelVideos = [];
+                    if (info && info.uploadsPlaylistId) {
+                        const plUrl = `/api/youtube/playlistItems?part=snippet,contentDetails&playlistId=${info.uploadsPlaylistId}&maxResults=15&_ts=${Date.now()}`;
+                        const plRes = await fetch(plUrl, { cache: 'no-store' });
+                        if (plRes.ok) {
+                            const plData = await plRes.json();
+                            if (plData.items && plData.items.length) {
+                                channelVideos = plData.items
+                                    .filter(item => item.contentDetails?.videoId || item.snippet?.resourceId?.videoId)
+                                    .map(item => {
+                                        const vidId = item.contentDetails?.videoId || item.snippet?.resourceId?.videoId;
+                                        return {
+                                            id: vidId,
+                                            title: item.snippet.title,
+                                            description: item.snippet.description || '',
+                                            artist: item.snippet.videoOwnerChannelTitle || ch.name,
+                                            channelHandle: ch.handle,
+                                            views: ch.handle,
+                                            duration: '',
+                                            mood: ch.tag,
+                                            isPriorityChannel: true,
+                                            cover: item.snippet.thumbnails?.high?.url || item.snippet.thumbnails?.medium?.url || `https://i.ytimg.com/vi/${vidId}/hqdefault.jpg`
+                                        };
+                                    });
+                            }
+                        }
+                    }
+
+                    if (!channelVideos.length) {
+                        const searchUrl = info && info.channelId
+                            ? `/api/youtube/search?part=snippet&type=video&videoDuration=medium&channelId=${info.channelId}&order=date&maxResults=12&_ts=${Date.now()}`
+                            : `/api/youtube/search?part=snippet&type=video&videoDuration=medium&maxResults=10&q=${encodeURIComponent(ch.query)}&_ts=${Date.now()}`;
+
+                        const vRes = await fetch(searchUrl, { cache: 'no-store' });
+                        if (vRes.ok) {
+                            const vData = await vRes.json();
+                            if (vData.items && vData.items.length) {
+                                channelVideos = vData.items
+                                    .filter(item => item.id?.videoId)
+                                    .map(item => {
+                                        const vidId = item.id.videoId;
+                                        return {
+                                            id: vidId,
+                                            title: item.snippet.title,
+                                            description: item.snippet.description || '',
+                                            artist: item.snippet.channelTitle || ch.name,
+                                            channelHandle: ch.handle,
+                                            views: ch.handle,
+                                            duration: '',
+                                            mood: ch.tag,
+                                            isPriorityChannel: true,
+                                            cover: item.snippet.thumbnails?.high?.url || item.snippet.thumbnails?.medium?.url || `https://i.ytimg.com/vi/${vidId}/hqdefault.jpg`
+                                        };
+                                    });
+                            }
+                        }
+                    }
+
+                    const cleanChannelVideos = await filterOutShortsAndEnrichDuration(channelVideos);
+                    collected.push(...cleanChannelVideos);
+                } catch (err) {}
+            }
+
+            if (collected.length) {
+                const seen = new Set();
+                priorityChannelSongs = collected.filter(item => {
+                    if (seen.has(item.id)) return false;
+                    seen.add(item.id);
+                    return true;
+                });
+
+                if (!currentSong) currentSong = priorityChannelSongs[0];
+                const existingDbIds = new Set(songsDB.map(s => s.id));
+                const newForDb = priorityChannelSongs.filter(s => !existingDbIds.has(s.id));
+                if (newForDb.length) {
+                    songsDB = [...newForDb, ...songsDB];
+                }
+            }
+        }
+
+        // Sinkronisasi Real-Time Musik Trending Indonesia & Channel Pilihan Tanpa Cache
+        let autoSyncEnabled = true;
+        let isSyncingRealtime = false;
+        let realtimeSecondsLeft = 45;
+        let currentView = 'home';
+        let activeMood = 'Semua';
+        let catalogViewMode = 'grid';
+        let searchQuery = '';
+        let searchResults = [];
+        let isSearching = false;
+        let isLoadingMore = false;
+        let infiniteBatchIndex = 0;
+        let heroIndex = 0;
+        let heroTouchStartX = 0;
+        let heroInterval = null;
+        let ytPlayer = null;
+        let ytReady = false;
+        let progressInterval = null;
+        let fallbackProgress = 0;
+        let fallbackAudioCtx = null;
+        let fallbackToneInterval = null;
+        let playbackRate = 1.0;
+        let eqBands = [2, 1, 0, 2, 3];
+        let likedSongIds = new Set();
+        let userPlaylists = [{ id: 'pl-default', name: 'Favorit DO Music', songs: [] }];
+        let selectedChannelName = 'DO Music Indonesia';
+        let selectedChannelHandle = '@DOMusicID';
+        let deferredPwaPrompt = null;
+        let wakeLockSentinel = null;
+
+        const INFINITE_QUERIES = [
+            "lagu pop indonesia terbaru official video",
+            "dangdut koplo live full album terbaru",
+            "lagu ska reggae indonesia terbaru",
+            "musik rock indie indonesia official",
+            "lagu jawa viral terbaru full video",
+            "lagu akustik indonesia santai"
+        ];
+
+        async function syncRealtimeIndonesianMusic(manual = false) {
+            if (isSyncingRealtime) return;
+            isSyncingRealtime = true;
+            realtimeSecondsLeft = 45;
+
+            const statusLabel = document.getElementById('live-sync-status-label');
+            const syncIcon = document.getElementById('realtime-sync-icon');
+            if (statusLabel) statusLabel.textContent = 'Menyinkronkan...';
+            if (syncIcon) syncIcon.classList.add('animate-spin');
+            if (manual) showToast('Memperbarui Trending Indonesia & Channel Pilihan...');
+
+            const moods = ['Trending', 'Pop Indo', 'Dangdut Koplo', 'Rock & Indie', 'Ska & Reggae', 'Bersantai', 'Senang'];
+            const collectedFresh = [];
+
+            await Promise.all([
+                fetchPriorityChannelsRealtime(),
+                fetchOfficialIndonesianArtistsRealtime()
+            ]);
+
+            // 1. Chart Trending Musik Indonesia Terkini (mostPopular regionCode=ID, no-store, tanpa Shorts)
+            try {
+                const chartUrl = `/api/youtube/videos?part=snippet,statistics,contentDetails&chart=mostPopular&videoCategoryId=10&regionCode=ID&maxResults=25&_ts=${Date.now()}`;
+                const res = await fetch(chartUrl, { cache: 'no-store' });
+                if (res.ok) {
+                    const data = await res.json();
+                    if (data.items && data.items.length) {
+                        let rank = 1;
+                        data.items.forEach((item, idx) => {
+                            const secs = parseIsoDurationToSeconds(item.contentDetails?.duration);
+                            if (secs <= 75 || isShortVideoText(item.snippet?.title, item.snippet?.description)) return;
+                            const viewNum = Number(item.statistics?.viewCount || 0);
+                            const viewFormatted = viewNum >= 1000000
+                                ? `${(viewNum / 1000000).toFixed(1).replace('.', ',')} jt x ditonton`
+                                : `${Math.max(1, Math.round(viewNum / 1000))} rb x ditonton`;
+                            collectedFresh.push({
+                                id: item.id,
+                                title: item.snippet.title,
+                                artist: item.snippet.channelTitle,
+                                views: `Trending #${rank++} • ${viewFormatted}`,
+                                duration: formatSecondsToDuration(secs),
+                                mood: moods[idx % moods.length],
+                                isTrending: true,
+                                cover: item.snippet.thumbnails?.high?.url || item.snippet.thumbnails?.medium?.url || `https://i.ytimg.com/vi/${item.id}/hqdefault.jpg`
+                            });
+                        });
+                    }
+                }
+            } catch (e) {}
+
+            // 2. Rilis Trending & Viral Terbaru Hari Ini + Ska Indonesia (videoDuration=medium untuk buang Shorts)
+            try {
+                const twoWeeksAgo = new Date(Date.now() - 14 * 24 * 60 * 60 * 1000).toISOString();
+                const trendingQueries = [
+                    "lagu indonesia trending minggu ini",
+                    "lagu ska indonesia terbaru live",
+                    "official music video indonesia terbaru",
+                    "musik ska rocksteady indonesia",
+                    "dangdut koplo live terbaru"
+                ];
+                const chosenQ = trendingQueries[Math.floor(Math.random() * trendingQueries.length)];
+                const searchUrl = `/api/youtube/search?part=snippet&type=video&videoDuration=medium&videoCategoryId=10&regionCode=ID&publishedAfter=${encodeURIComponent(twoWeeksAgo)}&order=viewCount&maxResults=16&q=${encodeURIComponent(chosenQ)}&_ts=${Date.now()}`;
+                const sRes = await fetch(searchUrl, { cache: 'no-store' });
+                if (sRes.ok) {
+                    const sData = await sRes.json();
+                    const rawSearch = (sData.items || []).filter(item => item.id?.videoId).map((item, idx) => ({
+                        id: item.id.videoId,
+                        title: item.snippet.title,
+                        description: item.snippet.description || '',
+                        artist: item.snippet.channelTitle,
+                        views: 'Trending Baru',
+                        duration: '',
+                        mood: moods[(idx + 2) % moods.length],
+                        isTrending: true,
+                        cover: item.snippet.thumbnails?.high?.url || item.snippet.thumbnails?.medium?.url || `https://i.ytimg.com/vi/${item.id.videoId}/hqdefault.jpg`
+                    }));
+                    const cleanSearch = await filterOutShortsAndEnrichDuration(rawSearch);
+                    collectedFresh.push(...cleanSearch);
+                }
+            } catch (e) {}
+
+            if (collectedFresh.length) {
+                const seenFresh = new Set();
+                const uniqueFresh = collectedFresh.filter(item => {
+                    if (seenFresh.has(item.id)) return false;
+                    seenFresh.add(item.id);
+                    return true;
+                });
+                const freshIds = new Set(uniqueFresh.map(s => s.id));
+                const olderRemaining = songsDB.filter(s => !freshIds.has(s.id));
+                songsDB = [...uniqueFresh, ...olderRemaining];
+                if (!currentSong && songsDB.length) currentSong = songsDB[0];
+            }
+
+            const now = new Date();
+            const hh = String(now.getHours()).padStart(2, '0');
+            const mm = String(now.getMinutes()).padStart(2, '0');
+            const ss = String(now.getSeconds()).padStart(2, '0');
+            if (statusLabel) statusLabel.textContent = `Trending ID • ${hh}.${mm}.${ss}`;
+            if (syncIcon) syncIcon.classList.remove('animate-spin');
+            isSyncingRealtime = false;
+
+            updatePlayerUI();
+            if (currentView === 'home') {
+                renderView();
+            }
+        }
+
+        function startRealtimeTicker() {
+            setInterval(() => {
+                if (!autoSyncEnabled || isSyncingRealtime) return;
+                realtimeSecondsLeft--;
+                const badge = document.getElementById('live-countdown-badge');
+                if (badge) badge.textContent = `${realtimeSecondsLeft}s`;
+                if (realtimeSecondsLeft <= 0) {
+                    syncRealtimeIndonesianMusic(false);
+                }
+            }, 1000);
+        }
+
+        // Pencarian YouTube Musik Indonesia
+        let searchDebounce = null;
+        let youtubeSearchRequestId = 0;
+        let youtubeSearchError = '';
+        function handleSearchInput(val) {
+            searchQuery = val;
+            clearTimeout(searchDebounce);
+            if (!val.trim()) {
+                youtubeSearchRequestId++;
+                isSearching = false;
+                youtubeSearchError = '';
+                searchResults = [];
+                renderExploreResultsOnly();
+                return;
+            }
+            searchDebounce = setTimeout(() => executeYouTubeSearch(val.trim()), 420);
+        }
+
+        async function executeYouTubeSearch(query) {
+            if (!query) return;
+            const requestId = ++youtubeSearchRequestId;
+            isSearching = true;
+            youtubeSearchError = '';
+            renderExploreResultsOnly();
+            try {
+                const url = `/api/youtube/search?part=snippet&type=video&videoDuration=medium&maxResults=22&q=${encodeURIComponent(query)}`;
+                const res = await fetch(url, { cache: 'no-store' });
+                const data = await res.json().catch(() => ({}));
+                if (!res.ok) throw new Error(data.error?.message || data.message || `Pencarian gagal (HTTP ${res.status}).`);
+                const rawResults = (data.items || []).filter(i => i.id?.videoId).map(i => ({
+                    id: i.id.videoId,
+                    title: i.snippet.title,
+                    description: i.snippet.description || '',
+                    artist: i.snippet.channelTitle,
+                    views: 'YouTube Music',
+                    duration: '',
+                    mood: 'Pencarian',
+                    cover: i.snippet.thumbnails?.high?.url || i.snippet.thumbnails?.medium?.url || `https://i.ytimg.com/vi/${i.id.videoId}/hqdefault.jpg`
+                }));
+                const enriched = await filterOutShortsAndEnrichDuration(rawResults);
+                if (requestId !== youtubeSearchRequestId) return;
+                searchResults = enriched;
+            } catch (e) {
+                if (requestId === youtubeSearchRequestId) {
+                    youtubeSearchError = e.message || 'Terjadi kesalahan saat mencari musik.';
+                    searchResults = [];
+                }
+            }
+            if (requestId !== youtubeSearchRequestId) return;
+            isSearching = false;
+            renderExploreResultsOnly();
+        }
+
+        function renderExploreResultsOnly() {
+            const box = document.getElementById('explore-results-box');
+            if (!box) return;
+            const safeQuery = String(searchQuery).replace(/[&<>\"']/g, ch => ({'&':'&amp;','<':'&lt;','>':'&gt;','\"':'&quot;',"'":'&#39;'}[ch]));
+            if (isSearching) {
+                box.innerHTML = `<div class="py-10 text-center text-xs text-amber-300 font-semibold animate-pulse">Mencari "${safeQuery}" di YouTube Music...</div>`;
+                return;
+            }
+            if (searchQuery.trim() && searchResults.length) {
+                box.innerHTML = `<h3 class="text-sm font-extrabold text-white mb-2.5">Hasil untuk "${safeQuery}"</h3>` + renderCatalogItems(searchResults);
+                return;
+            }
+            if (searchQuery.trim() && !searchResults.length) {
+                box.innerHTML = `<div class="py-10 text-center text-xs text-gray-400">${youtubeSearchError ? youtubeSearchError : `Tidak ditemukan hasil untuk "${safeQuery}".`}</div>`;
+                return;
+            }
+            box.innerHTML = `
+                <h3 class="text-sm font-extrabold text-white mb-2.5">Jelajahi Genre & Jenis Musik</h3>
+                <div class="grid grid-cols-2 sm:grid-cols-4 gap-2.5 mb-5">
+                    ${MUSIC_GENRES_CATALOG.map(g => `
+                        <button type="button" onclick="document.getElementById('explore-search-input').value='${g.query}'; executeYouTubeSearch('${g.query}')" class="rounded-2xl bg-gradient-to-br ${g.gradient} p-3.5 text-left flex flex-col justify-between h-20 shadow-md border border-white/10 active:scale-95 transition">
+                            <span class="text-xs font-black text-white leading-tight line-clamp-1">${g.name}</span>
+                            <span class="text-[10px] text-white/80 truncate">${g.subtitle}</span>
+                        </button>
+                    `).join('')}
+                </div>
+                <h3 class="text-sm font-extrabold text-white mb-2.5">Rekomendasi Populer Indonesia</h3>
+                ${renderCatalogItems(songsDB.slice(0, 12))}
+            `;
+        }
+
+        // Infinite Scroll Loader (Multi-batch agar ribuan lagu asli non-Shorts dapat dimuat cepat)
+        async function loadMoreIndonesianCatalog(batchCount = 2) {
+            if (isLoadingMore) return;
+            isLoadingMore = true;
+            const sentinel = document.getElementById('infinite-scroll-sentinel');
+            if (sentinel) sentinel.innerHTML = `<span class="text-amber-300 font-semibold animate-pulse">Memuat lebih banyak musik Indonesia (${songsDB.length} lagu dimuat)...</span>`;
+
+            for (let b = 0; b < batchCount; b++) {
+                const q = INFINITE_QUERIES[infiniteBatchIndex % INFINITE_QUERIES.length];
+                infiniteBatchIndex++;
+                try {
+                    const url = `/api/youtube/search?part=snippet&type=video&videoDuration=medium&videoCategoryId=10&regionCode=ID&maxResults=25&q=${encodeURIComponent(q)}&_ts=${Date.now()}_${b}`;
+                    const res = await fetch(url, { cache: 'no-store' });
+                    if (res.ok) {
+                        const data = await res.json();
+                        const existing = new Set(songsDB.map(s => s.id));
+                        const rawAdded = (data.items || []).filter(i => i.id?.videoId && !existing.has(i.id.videoId)).map(i => {
+                            const thumb = i.snippet.thumbnails?.high?.url || i.snippet.thumbnails?.medium?.url || i.snippet.thumbnails?.default?.url || '';
+                            return {
+                                id: i.id.videoId,
+                                title: i.snippet.title,
+                                description: i.snippet.description || '',
+                                artist: i.snippet.channelTitle,
+                                views: i.snippet.channelTitle,
+                                duration: '',
+                                mood: 'Pop Indo',
+                                cover: thumb,
+                                noThumb: !thumb
+                            };
+                        });
+                        const added = await filterOutShortsAndEnrichDuration(rawAdded);
+                        if (added.length) {
+                            songsDB = [...songsDB, ...added];
+                            if (!currentSong) currentSong = songsDB[0];
+                        }
+                    }
+                } catch (e) {}
+            }
+
+            const countBadge = document.getElementById('total-catalog-count');
+            if (countBadge) countBadge.textContent = `${songsDB.length.toLocaleString('id-ID')} Lagu`;
+
+            const listEl = document.getElementById('infinite-catalog-container');
+            if (listEl && currentView === 'home') {
+                listEl.innerHTML = renderCatalogItems(getFilteredSongs());
+            }
+            if (sentinel) {
+                sentinel.innerHTML = `
+                    <div class="flex flex-col items-center gap-2">
+                        <span class="text-[11px] text-gray-400">Menampilkan ${songsDB.length.toLocaleString('id-ID')} lagu • Gulir terus untuk memuat ribuan musik</span>
+                        <button type="button" onclick="loadMoreIndonesianCatalog(3)" class="px-4 py-1.5 rounded-full bg-white/10 hover:bg-white/15 border border-white/15 text-[11px] font-bold text-white">+ Muat 75 Lagu Lagi</button>
+                    </div>
+                `;
+            }
+            isLoadingMore = false;
+        }
+
+        function setupInfiniteScroll() {
+            const sentinel = document.getElementById('infinite-scroll-sentinel');
+            if (!sentinel) return;
+            const observer = new IntersectionObserver((entries) => {
+                if (entries[0].isIntersecting) loadMoreIndonesianCatalog();
+            }, { rootMargin: '250px' });
+            observer.observe(sentinel);
+        }
+
+        // Modals (Full Player, Queue, Equalizer)
+        function openFullPlayer() {
+            const root = document.getElementById('pro-modals-root');
+            if (!root || !currentSong) return;
+            const liked = likedSongIds.has(currentSong.id);
+            root.innerHTML = `
+                <div class="fixed inset-0 z-[60] bg-[#07070a]/98 backdrop-blur-2xl flex flex-col justify-between p-5">
+                    <div class="flex items-center justify-between">
+                        <button type="button" onclick="closeProModal()" class="w-9 h-9 rounded-full bg-white/10 flex items-center justify-center text-white">✕</button>
+                        <span class="text-[11px] font-black uppercase tracking-widest text-gray-400">Sedang Diputar • DO Music PRO</span>
+                        <button type="button" onclick="openQueueModal()" class="w-9 h-9 rounded-full bg-white/10 flex items-center justify-center text-white">☰</button>
+                    </div>
+                    <div class="max-w-sm w-full mx-auto my-auto">
+                        <div class="aspect-video rounded-2xl overflow-hidden shadow-2xl border border-white/15 mb-5">
+                            <img src="${currentSong.cover}" onerror="handleImgError(this, '${currentSong.title.replace(/'/g, '')}', '${currentSong.artist.replace(/'/g, '')}')" class="w-full h-full object-cover">
+                        </div>
+                        <div class="flex items-start justify-between gap-3 mb-4">
+                            <div class="min-w-0">
+                                <h2 class="text-lg font-black text-white leading-snug line-clamp-2">${currentSong.title}</h2>
+                                <p onclick="closeProModal(); openChannel('${currentSong.artist.replace(/'/g, '')}', '${currentSong.channelHandle || ''}')" class="text-xs text-gray-400 hover:text-white cursor-pointer mt-1">${currentSong.artist}</p>
+                            </div>
+                            <button type="button" onclick="toggleLike('${currentSong.id}'); openFullPlayer()" class="w-10 h-10 rounded-full bg-white/10 flex items-center justify-center ${liked ? 'text-[#ff0033]' : 'text-white'}">♥</button>
+                        </div>
+                        <div class="w-full h-1.5 rounded-full bg-white/15 cursor-pointer mb-6" onclick="seekAudio(event)">
+                            <div id="full-progress" class="h-full rounded-full bg-gradient-to-r from-[#ff0033] to-amber-400 w-1/3"></div>
+                        </div>
+                        <div class="flex items-center justify-center gap-6">
+                            <button type="button" onclick="prevSong(); openFullPlayer()" class="w-12 h-12 rounded-full bg-white/10 flex items-center justify-center text-white">⏮</button>
+                            <button type="button" onclick="togglePlay(); openFullPlayer()" class="w-16 h-16 rounded-full bg-white text-black text-xl font-black flex items-center justify-center shadow-xl">${isPlaying ? '❚❚' : '▶'}</button>
+                            <button type="button" onclick="nextSong(); openFullPlayer()" class="w-12 h-12 rounded-full bg-white/10 flex items-center justify-center text-white">⏭</button>
+                        </div>
+                    </div>
+                    <div class="flex items-center justify-center gap-3 text-xs text-gray-400">
+                        <button type="button" onclick="cyclePlaybackRate()" class="px-3 py-1.5 rounded-full bg-white/10 text-white font-bold">${playbackRate}x Speed</button>
+                        <button type="button" onclick="saveToDefaultPlaylist('${currentSong.id}')" class="px-3 py-1.5 rounded-full bg-white/10 text-white font-bold">+ Simpan Playlist</button>
+                    </div>
+                </div>
+            `;
+        }
+
+        function openQueueModal() {
+            const root = document.getElementById('pro-modals-root');
+            if (!root) return;
+            root.innerHTML = `
+                <div class="fixed inset-0 z-[60] bg-black/80 backdrop-blur-md flex items-end sm:items-center justify-center" onclick="if(event.target===this) closeProModal()">
+                    <div class="w-full max-w-lg max-h-[80vh] bg-[#0e0e14] border border-white/15 rounded-t-3xl sm:rounded-3xl p-4 flex flex-col">
+                        <div class="flex items-center justify-between pb-3 border-b border-white/10">
+                            <h3 class="text-sm font-black text-white">Antrean Putar Live (${songsDB.length} Lagu)</h3>
+                            <button type="button" onclick="closeProModal()" class="w-7 h-7 rounded-full bg-white/10 text-xs">✕</button>
+                        </div>
+                        <div class="overflow-y-auto divide-y divide-white/5 mt-2">
+                            ${songsDB.slice(0, 30).map(s => `
+                                <div onclick="playSong('${s.id}'); closeProModal()" class="py-2 flex items-center gap-2.5 cursor-pointer hover:bg-white/5 px-1.5 rounded-xl">
+                                    <img src="${s.cover}" class="w-12 h-8 rounded-lg object-cover shrink-0">
+                                    <div class="min-w-0 flex-1">
+                                        <div class="text-xs font-bold truncate ${currentSong && s.id === currentSong.id ? 'text-[#ff0033]' : 'text-white'}">${s.title}</div>
+                                        <div class="text-[10px] text-gray-400 truncate">${s.artist}</div>
+                                    </div>
+                                </div>
+                            `).join('')}
+                        </div>
+                    </div>
+                </div>
+            `;
+        }
+
+        function closeProModal() {
+            const root = document.getElementById('pro-modals-root');
+            if (root) root.innerHTML = '';
+        }
+
+        function cyclePlaybackRate() {
+            const rates = [1.0, 1.25, 1.5, 0.85];
+            playbackRate = rates[(rates.indexOf(playbackRate) + 1) % rates.length];
+            if (ytReady && ytPlayer && typeof ytPlayer.setPlaybackRate === 'function') {
+                try { ytPlayer.setPlaybackRate(playbackRate); } catch (e) {}
+            }
+            showToast(`Kecepatan putar: ${playbackRate}x`);
+        }
+
+        // Render Catalog & Views
+        function getFilteredSongs() {
+            if (activeMood === 'Semua') return songsDB;
+            if (activeMood === 'Trending') return songsDB.filter(s => s.isTrending || (s.views && s.views.toLowerCase().includes('trending')));
+            return songsDB.filter(s => (s.mood || '').toLowerCase().includes(activeMood.toLowerCase()));
+        }
+
+        function renderThumbOrTextCard(song, extraOverlayHtml = '') {
+            const safeTitle = (song.title || '').replace(/'/g, '').replace(/"/g, '&quot;');
+            const safeArtist = (song.artist || '').replace(/'/g, '').replace(/"/g, '&quot;');
+            if (song.noThumb || !song.cover) {
+                return `
+                    <div class="relative aspect-video rounded-xl overflow-hidden bg-gradient-to-br from-zinc-800 via-zinc-900 to-black p-2.5 flex flex-col justify-between border border-white/10">
+                        <span class="inline-flex items-center gap-1 text-[9px] font-black uppercase tracking-wider text-[#ff0033]">♫ AUDIO TRACK</span>
+                        <div class="min-w-0">
+                            <div class="text-[11px] font-extrabold text-white line-clamp-2 leading-tight">${song.title}</div>
+                            <div class="text-[9px] text-gray-400 truncate mt-0.5">${song.artist}</div>
+                        </div>
+                        ${extraOverlayHtml}
+                    </div>
+                `;
+            }
+            return `
+                <div class="relative aspect-video rounded-xl overflow-hidden bg-zinc-900">
+                    <img src="${song.cover}" loading="lazy" onerror="handleImgError(this, '${song.id}', '${safeTitle}', '${safeArtist}')" alt="${safeTitle}" class="w-full h-full object-cover group-hover:scale-105 transition duration-300">
+                    ${extraOverlayHtml}
+                </div>
+            `;
+        }
+
+        function renderCatalogItems(list) {
+            if (!list.length) {
+                return `<div class="py-8 text-center text-xs text-gray-400">Belum ada lagu untuk kategori ini.</div>`;
+            }
+            if (catalogViewMode === 'list') {
+                return `
+                    <div class="divide-y divide-white/5 pro-card rounded-2xl px-3">
+                        ${list.map((song, idx) => {
+                            const safeTitle = (song.title || '').replace(/'/g, '');
+                            const safeArtist = (song.artist || '').replace(/'/g, '');
+                            return `
+                                <div onclick="playSong('${song.id}')" class="py-2.5 flex items-center gap-3 cursor-pointer group">
+                                    <span class="w-6 text-[11px] font-bold text-gray-500 text-center shrink-0">${idx + 1}</span>
+                                    ${song.noThumb || !song.cover ? '' : `
+                                        <div class="relative w-16 aspect-video rounded-lg overflow-hidden bg-zinc-900 shrink-0">
+                                            <img src="${song.cover}" loading="lazy" onerror="this.parentElement.style.display='none'" class="w-full h-full object-cover">
+                                        </div>
+                                    `}
+                                    <div class="min-w-0 flex-1">
+                                        <h4 class="text-xs font-bold text-white truncate group-hover:text-[#ff0033] transition">${song.title}</h4>
+                                        <p onclick="event.stopPropagation(); openChannel('${safeArtist}', '${song.channelHandle || ''}')" class="text-[10px] text-gray-400 hover:text-white truncate">${song.artist} • ${song.views || 'Live ID'}</p>
+                                    </div>
+                                    <button type="button" onclick="saveToDefaultPlaylist('${song.id}', event)" class="w-7 h-7 rounded-full hover:bg-white/10 text-gray-400 text-xs shrink-0">+</button>
+                                </div>
+                            `;
+                        }).join('')}
+                    </div>
+                `;
+            }
+            const gridCols = catalogViewMode === 'compact'
+                ? 'grid-cols-2 sm:grid-cols-4 md:grid-cols-6 gap-2'
+                : 'grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 gap-2.5';
+            return `
+                <div class="grid ${gridCols}">
+                    ${list.map(song => {
+                        const safeArtist = (song.artist || '').replace(/'/g, '');
+                        return `
+                            <div onclick="playSong('${song.id}')" class="pro-card rounded-2xl p-2 cursor-pointer group flex flex-col">
+                                ${renderThumbOrTextCard(song, song.duration ? `<span class="absolute bottom-1.5 right-1.5 px-1.5 py-0.5 rounded bg-black/80 text-[9px] font-mono text-white">${song.duration}</span>` : '')}
+                                <h4 class="text-xs font-bold text-white line-clamp-2 mt-2 leading-snug">${song.title}</h4>
+                                <p onclick="event.stopPropagation(); openChannel('${safeArtist}', '${song.channelHandle || ''}')" class="text-[10px] text-gray-400 hover:text-white truncate mt-auto pt-1">${song.artist}</p>
+                            </div>
+                        `;
+                    }).join('')}
+                </div>
+            `;
+        }
+
+        function renderQuickPicksGrid(songs) {
+            const items = songs.slice(0, 16);
+            if (!items.length) return '';
+            const columns = [];
+            for (let i = 0; i < items.length; i += 4) {
+                columns.push(items.slice(i, i + 4));
+            }
+            return `
+                <div class="flex gap-3 overflow-x-auto no-scrollbar px-3.5 snap-x">
+                    ${columns.map(col => `
+                        <div class="w-[86vw] sm:w-[360px] shrink-0 snap-start pro-card rounded-2xl p-2 divide-y divide-white/5">
+                            ${col.map(song => {
+                                const safeTitle = (song.title || '').replace(/'/g, '');
+                                const safeArtist = (song.artist || '').replace(/'/g, '');
+                                return `
+                                    <div onclick="playSong('${song.id}')" class="py-1.5 first:pt-0.5 last:pb-0.5 flex items-center gap-2.5 cursor-pointer group">
+                                        ${song.noThumb || !song.cover ? `
+                                            <div class="w-11 h-11 rounded-lg bg-gradient-to-br from-[#ff0033]/30 to-zinc-900 border border-white/10 flex items-center justify-center text-xs font-black text-white shrink-0">♫</div>
+                                        ` : `
+                                            <div class="w-12 h-11 rounded-lg overflow-hidden bg-zinc-900 shrink-0">
+                                                <img src="${song.cover}" loading="lazy" onerror="this.parentElement.innerHTML='<div class=\\'w-full h-full flex items-center justify-center text-xs font-black text-white bg-zinc-800\\'>♫</div>'" class="w-full h-full object-cover">
+                                            </div>
+                                        `}
+                                        <div class="min-w-0 flex-1">
+                                            <h4 class="text-xs font-bold text-white truncate group-hover:text-[#ff0033] transition">${song.title}</h4>
+                                            <p onclick="event.stopPropagation(); openChannel('${safeArtist}', '${song.channelHandle || ''}')" class="text-[10px] text-gray-400 hover:text-white truncate">${song.artist}</p>
+                                        </div>
+                                        <button type="button" onclick="saveToDefaultPlaylist('${song.id}', event)" class="w-7 h-7 rounded-full hover:bg-white/10 text-gray-400 text-xs shrink-0">+</button>
+                                    </div>
+                                `;
+                            }).join('')}
+                        </div>
+                    `).join('')}
+                </div>
+            `;
+        }
+
+        function renderView() {
+            const container = document.getElementById('app-content');
+            if (!container) return;
+
+            if (currentView === 'home') {
+                const filteredSongs = getFilteredSongs();
+                const heroSlides = songsDB.slice(0, 5);
+                const quickPickSongs = filteredSongs.slice(0, 16);
+                const trendingSongs = songsDB.filter(s => s.isTrending).slice(0, 15);
+                const displayTrending = trendingSongs.length ? trendingSongs : songsDB.slice(0, 15);
+
+                container.innerHTML = `
+                    <!-- 1. Hero Spotlight Auto-Slider -->
+                    ${heroSlides.length ? `
+                        <section class="px-3.5 pt-3">
+                            <div class="relative overflow-hidden rounded-3xl border border-white/10 shadow-2xl" ontouchstart="handleHeroTouchStart(event)" ontouchend="handleHeroTouchEnd(event)">
+                                <div id="hero-slider-track" class="flex transition-transform duration-500 ease-out" style="transform: translateX(-${(heroIndex % heroSlides.length) * 100}%)">
+                                    ${heroSlides.map(slide => `
+                                        <div onclick="playSong('${slide.id}')" class="min-w-full shrink-0 relative h-44 sm:h-56 bg-zinc-900 cursor-pointer group">
+                                            <img src="${slide.cover}" onerror="handleImgError(this, '${slide.id}', '${(slide.title || '').replace(/'/g, '')}', '${(slide.artist || '').replace(/'/g, '')}')" class="w-full h-full object-cover opacity-80 group-hover:scale-105 transition duration-500">
+                                            <div class="absolute inset-0 bg-gradient-to-t from-black via-black/45 to-transparent"></div>
+                                            <div class="absolute bottom-3.5 left-4 right-4 flex items-end justify-between gap-3">
+                                                <div class="min-w-0">
+                                                    <span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-[#ff0033] text-[9px] font-black uppercase tracking-wider text-white mb-1.5">🔥 Sorotan Trending ID</span>
+                                                    <h2 class="text-sm sm:text-lg font-black text-white line-clamp-1">${slide.title}</h2>
+                                                    <p class="text-[11px] text-gray-300 truncate">${slide.artist} • ${slide.views || 'Live Indonesia'}</p>
+                                                </div>
+                                                <span class="w-10 h-10 rounded-full bg-white text-black flex items-center justify-center shadow-lg shrink-0 font-black">▶</span>
+                                            </div>
+                                        </div>
+                                    `).join('')}
+                                </div>
+                                <div class="absolute top-3 right-3 flex items-center gap-1 bg-black/50 backdrop-blur-md px-2 py-1 rounded-full">
+                                    ${heroSlides.map((_, i) => `
+                                        <button type="button" onclick="event.stopPropagation(); goToHeroSlide(${i})" class="hero-dot h-1.5 rounded-full transition-all ${i === (heroIndex % heroSlides.length) ? 'w-5 bg-white' : 'w-1.5 bg-white/40'}"></button>
+                                    `).join('')}
+                                </div>
+                            </div>
+                        </section>
+                    ` : `
+                        <section class="px-3.5 pt-3">
+                            <div class="pro-card rounded-3xl p-6 text-center">
+                                <p class="text-xs font-bold text-amber-300 animate-pulse">Mengambil musik trending & official Indonesia real-time...</p>
+                            </div>
+                        </section>
+                    `}
+
+                    <!-- 2. Katalog Lengkap Channel Official Artis & Label Musik Indonesia -->
+                    <section class="pt-4">
+                        <div class="px-3.5 flex items-center justify-between gap-2 mb-2.5">
+                            <div>
+                                <div class="flex items-center gap-1.5">
+                                    <h3 class="text-base font-black text-white">Musik Official Artis Indonesia</h3>
+                                    <span class="px-1.5 py-0.5 rounded bg-blue-600/25 border border-blue-400/30 text-[9px] font-bold text-blue-300">✔ ${officialArtistSongs.length} Lagu</span>
+                                </div>
+                                <p class="text-[11px] text-gray-400">Hits terpopuler, album, live & rilisan dari 36+ artis & label resmi</p>
+                            </div>
+                            <button type="button" onclick="fetchOfficialIndonesianArtistsRealtime(10, true)" class="px-2.5 py-1 rounded-full bg-blue-600/25 hover:bg-blue-600/35 border border-blue-400/30 text-[10px] font-bold text-blue-200 shrink-0 active:scale-95">
+                                + Muat Katalog
+                            </button>
+                        </div>
+
+                        <div class="flex items-center gap-2 overflow-x-auto no-scrollbar px-3.5 mb-3">
+                            ${OFFICIAL_INDONESIAN_ARTIST_CHANNELS.map(art => `
+                                <button type="button" onclick="openChannel('${art.name.replace(/'/g, '')}', '${art.handle}')" class="shrink-0 px-2.5 py-1.5 rounded-xl pro-card flex items-center gap-2 active:scale-95">
+                                    <span class="w-6 h-6 rounded-full bg-gradient-to-tr from-[#071D6B] to-blue-500 text-white text-[10px] font-black flex items-center justify-center border border-white/20">${art.name.charAt(0)}</span>
+                                    <div class="text-left leading-tight">
+                                        <div class="text-[11px] font-bold text-white flex items-center gap-1">${art.name} <span class="text-blue-400 text-[9px]">✔</span></div>
+                                        <div class="text-[9px] text-gray-400">${art.tag}</div>
+                                    </div>
+                                </button>
+                            `).join('')}
+                        </div>
+
+                        <div class="flex gap-2.5 overflow-x-auto no-scrollbar px-3.5 mb-3">
+                            ${(officialArtistSongs.length ? officialArtistSongs : filteredSongs).slice(0, 24).map(song => `
+                                <div onclick="playSong('${song.id}')" class="w-48 sm:w-56 shrink-0 pro-card rounded-2xl p-2 cursor-pointer group">
+                                    ${renderThumbOrTextCard(song, `
+                                        <span class="absolute top-1.5 left-1.5 px-1.5 py-0.5 rounded bg-[#071D6B]/90 border border-blue-400/30 text-[9px] font-bold text-white">✔ Official</span>
+                                        ${song.duration ? `<span class="absolute bottom-1.5 right-1.5 px-1.5 py-0.5 rounded bg-black/80 text-[9px] font-mono text-white">${song.duration}</span>` : ''}
+                                    `)}
+                                    <h4 class="text-xs font-bold text-white truncate mt-2">${song.title}</h4>
+                                    <p onclick="event.stopPropagation(); openChannel('${song.artist.replace(/'/g, '')}', '${song.channelHandle || ''}')" class="text-[10px] text-gray-400 hover:text-white truncate mt-0.5">${song.artist}</p>
+                                </div>
+                            `).join('')}
+                        </div>
+
+                        ${officialArtistSongs.length > 12 ? `
+                            <div class="mb-3">
+                                ${renderQuickPicksGrid(officialArtistSongs.slice(12, 36))}
+                            </div>
+                        ` : ''}
+                    </section>
+
+                    <!-- 3. Pilihan Cepat 4-Baris Padat (Quick Picks Multi-Column Carousel) -->
+                    <section class="pt-3">
+                        <div class="px-3.5 flex items-center justify-between mb-2">
+                            <div>
+                                <span class="text-[10px] font-bold uppercase tracking-wider text-amber-400">Mulai Radio Instan</span>
+                                <h3 class="text-base font-black text-white leading-tight">Pilihan Cepat Untuk Anda</h3>
+                            </div>
+                            ${quickPickSongs[0] ? `<button type="button" onclick="playSong('${quickPickSongs[0].id}')" class="px-3 py-1 rounded-full bg-white/10 hover:bg-white/15 border border-white/10 text-[11px] font-bold text-white">Putar Mix</button>` : ''}
+                        </div>
+                        ${renderQuickPicksGrid(quickPickSongs)}
+                    </section>
+
+                    <!-- 4. Channel Pilihan & Rilisan Eksklusif (@Rockersenja, @DENSKA69, @purbalinkmedia, @lambedowerremix) -->
+                    <section class="pt-5">
+                        <div class="px-3.5 flex items-center justify-between mb-2">
+                            <div>
+                                <h3 class="text-base font-black text-white">Channel Pilihan & Rilisan Eksklusif</h3>
+                                <p class="text-[11px] text-gray-400">@Rockersenja • @DENSKA69 • @purbalinkmedia • @lambedowerremix</p>
+                            </div>
+                            <button type="button" onclick="syncRealtimeIndonesianMusic(true)" class="px-2.5 py-1 rounded-full bg-white/10 text-[10px] font-bold text-amber-300">Sync Live</button>
+                        </div>
+
+                        <div class="flex items-center gap-2 overflow-x-auto no-scrollbar px-3.5 mb-2.5">
+                            ${PRIORITY_CHANNELS.map(ch => `
+                                <button type="button" onclick="openChannel('${ch.name.replace(/'/g, '')}', '${ch.handle}')" class="shrink-0 px-2.5 py-1.5 rounded-xl pro-card flex items-center gap-2 active:scale-95">
+                                    ${ch.avatar
+                                        ? `<img src="${ch.avatar}" onerror="this.style.display='none'" class="w-6 h-6 rounded-full object-cover border border-white/20">`
+                                        : `<span class="w-6 h-6 rounded-full bg-gradient-to-tr from-[#ff0033] to-amber-500 text-white text-[10px] font-black flex items-center justify-center">${ch.name.charAt(0)}</span>`
+                                    }
+                                    <div class="text-left leading-tight">
+                                        <div class="text-[11px] font-bold text-white">${ch.name}</div>
+                                        <div class="text-[9px] text-gray-400">${ch.handle}</div>
+                                    </div>
+                                </button>
+                            `).join('')}
+                        </div>
+
+                        <div class="flex gap-2.5 overflow-x-auto no-scrollbar px-3.5">
+                            ${(priorityChannelSongs.length ? priorityChannelSongs : filteredSongs.slice(0, 8)).map(song => `
+                                <div onclick="playSong('${song.id}')" class="w-52 sm:w-60 shrink-0 pro-card rounded-2xl p-2 cursor-pointer group">
+                                    ${renderThumbOrTextCard(song, `
+                                        <span class="absolute top-1.5 left-1.5 px-1.5 py-0.5 rounded bg-black/80 border border-white/15 text-[9px] font-bold text-amber-300">${song.channelHandle || song.artist}</span>
+                                        ${song.duration ? `<span class="absolute bottom-1.5 right-1.5 px-1.5 py-0.5 rounded bg-black/80 text-[9px] font-mono text-white">${song.duration}</span>` : ''}
+                                    `)}
+                                    <h4 class="text-xs font-bold text-white truncate mt-2">${song.title}</h4>
+                                    <p onclick="event.stopPropagation(); openChannel('${song.artist.replace(/'/g, '')}', '${song.channelHandle || ''}')" class="text-[10px] text-gray-400 hover:text-white truncate mt-0.5">${song.artist}</p>
+                                </div>
+                            `).join('')}
+                        </div>
+                    </section>
+
+                    <!-- 5. Top Trending Chart Indonesia (Carousel Peringkat) -->
+                    <section class="pt-5">
+                        <div class="px-3.5 flex items-center justify-between mb-2">
+                            <div>
+                                <h3 class="text-base font-black text-white">Top Trending Musik Indonesia</h3>
+                                <p class="text-[11px] text-gray-400">Tangga lagu real-time tanpa cache</p>
+                            </div>
+                            ${displayTrending[0] ? `<button type="button" onclick="playSong('${displayTrending[0].id}')" class="px-3 py-1 rounded-full bg-white text-black text-[11px] font-black">Putar Semua</button>` : ''}
+                        </div>
+                        <div class="flex gap-2.5 overflow-x-auto no-scrollbar px-3.5">
+                            ${displayTrending.map((song, idx) => `
+                                <div onclick="playSong('${song.id}')" class="w-40 shrink-0 pro-card rounded-2xl p-2 cursor-pointer group">
+                                    ${renderThumbOrTextCard(song, `<span class="absolute top-1.5 left-1.5 px-1.5 py-0.5 rounded bg-[#ff0033] text-[10px] font-black text-white">#${idx + 1}</span>`)}
+                                    <h4 class="text-xs font-bold text-white truncate mt-2">${song.title}</h4>
+                                    <p class="text-[10px] text-gray-400 truncate">${song.artist}</p>
+                                </div>
+                            `).join('')}
+                        </div>
+                    </section>
+
+                    <!-- 5. Genre & Jenis Musik (Grid Kartu Warna Padat) -->
+                    <section class="px-3.5 pt-5">
+                        <div class="flex items-center justify-between mb-2">
+                            <div>
+                                <h3 class="text-base font-black text-white">Genre & Jenis Musik</h3>
+                                <p class="text-[11px] text-gray-400">Pilih suasana & aliran musik favorit Anda</p>
+                            </div>
+                        </div>
+                        <div class="grid grid-cols-2 sm:grid-cols-4 gap-2">
+                            ${MUSIC_GENRES_CATALOG.map(g => `
+                                <button type="button" onclick="switchView('explore'); setTimeout(()=>{ const inp=document.getElementById('explore-search-input'); if(inp){ inp.value='${g.query}'; handleSearchInput('${g.query}'); } }, 50)" class="rounded-2xl bg-gradient-to-br ${g.gradient} p-3 text-left flex flex-col justify-between h-16 sm:h-20 shadow-md border border-white/10 active:scale-95 transition">
+                                    <span class="text-xs font-black text-white leading-tight line-clamp-1">${g.name}</span>
+                                    <span class="text-[10px] text-white/80 truncate">${g.subtitle}</span>
+                                </button>
+                            `).join('')}
+                        </div>
+                    </section>
+
+                    <!-- 6. Katalog Ribuan Musik Indonesia (Grid / List / Padat + Infinite Scroll) -->
+                    <section class="px-3.5 pt-5">
+                        <div class="flex items-center justify-between gap-2 mb-3">
+                            <div>
+                                <div class="flex items-center gap-2">
+                                    <h3 class="text-base font-black text-white">Katalog Musik Indonesia</h3>
+                                    <span id="total-catalog-count" class="px-2 py-0.5 rounded-full bg-white/10 text-[10px] font-bold text-emerald-400">${songsDB.length.toLocaleString('id-ID')} Lagu</span>
+                                </div>
+                                <p class="text-[11px] text-gray-400">Gulir terus ke bawah untuk memuat ribuan lagu</p>
+                            </div>
+                            <div class="flex items-center gap-1 bg-white/5 p-1 rounded-xl border border-white/10 shrink-0">
+                                <button type="button" onclick="setCatalogMode('grid')" class="px-2 py-1 rounded-lg text-[10px] font-bold ${catalogViewMode === 'grid' ? 'bg-white text-black' : 'text-gray-400'}">Grid</button>
+                                <button type="button" onclick="setCatalogMode('list')" class="px-2 py-1 rounded-lg text-[10px] font-bold ${catalogViewMode === 'list' ? 'bg-white text-black' : 'text-gray-400'}">List</button>
+                                <button type="button" onclick="setCatalogMode('compact')" class="px-2 py-1 rounded-lg text-[10px] font-bold ${catalogViewMode === 'compact' ? 'bg-white text-black' : 'text-gray-400'}">Padat</button>
+                            </div>
+                        </div>
+                        <div id="infinite-catalog-container">
+                            ${renderCatalogItems(filteredSongs)}
+                        </div>
+                        <div id="infinite-scroll-sentinel" class="py-6 text-center text-[11px] text-gray-500">
+                            Memuat lebih banyak musik Indonesia...
+                        </div>
+                    </section>
+                `;
+                setupInfiniteScroll();
+            } else if (currentView === 'explore') {
+                container.innerHTML = `
+                    <section class="px-3.5 pt-3">
+                        <div class="relative mb-4">
+                            <input id="explore-search-input" type="text" value="${searchQuery}" oninput="handleSearchInput(this.value)" onkeydown="if(event.key==='Enter') executeYouTubeSearch(this.value)" placeholder="Cari lagu, Ska Indonesia, Rockersenja, DENSKA69, lambedowerremix..." class="w-full h-11 pl-10 pr-10 rounded-2xl bg-white/10 border border-white/15 text-xs text-white placeholder-gray-400 focus:outline-none focus:border-[#ff0033]">
+                            <svg class="w-4 h-4 text-gray-400 absolute left-3.5 top-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>
+                            ${searchQuery ? `<button type="button" onclick="document.getElementById('explore-search-input').value=''; handleSearchInput('')" class="absolute right-3 top-2.5 w-6 h-6 rounded-full bg-white/10 text-xs text-gray-300">✕</button>` : ''}
+                        </div>
+                        <div id="explore-results-box"></div>
+                    </section>
+                `;
+                renderExploreResultsOnly();
+            } else if (currentView === 'library') {
+                const likedList = songsDB.filter(s => likedSongIds.has(s.id));
+                container.innerHTML = `
+                    <section class="px-3.5 pt-4 space-y-5">
+                        <div class="pro-card rounded-2xl p-3.5">
+                            <h3 class="text-sm font-black text-white mb-2">Buat Playlist Baru</h3>
+                            <div class="flex gap-2">
+                                <input id="new-playlist-name" type="text" placeholder="Nama playlist Anda..." class="flex-1 h-9 px-3 rounded-xl bg-white/10 border border-white/10 text-xs text-white">
+                                <button type="button" onclick="createNewPlaylist()" class="px-4 h-9 rounded-xl bg-[#ff0033] text-white text-xs font-black">Buat</button>
+                            </div>
+                        </div>
+                        <div>
+                            <h3 class="text-sm font-black text-white mb-2.5">Playlist Saya (${userPlaylists.length})</h3>
+                            <div class="grid grid-cols-2 sm:grid-cols-3 gap-2.5">
+                                ${userPlaylists.map(pl => `
+                                    <div class="pro-card rounded-2xl p-3">
+                                        <div class="w-10 h-10 rounded-xl bg-gradient-to-br from-[#ff0033] to-amber-500 flex items-center justify-center font-black text-sm mb-2">♫</div>
+                                        <h4 class="text-xs font-bold text-white truncate">${pl.name}</h4>
+                                        <p class="text-[10px] text-gray-400">${pl.songs.length} lagu</p>
+                                    </div>
+                                `).join('')}
+                            </div>
+                        </div>
+                        <div>
+                            <h3 class="text-sm font-black text-white mb-2.5">Lagu Disukai (${likedList.length})</h3>
+                            ${likedList.length ? renderCatalogItems(likedList) : `<p class="text-xs text-gray-400">Ketuk ikon hati pada pemutar untuk menyukai lagu.</p>`}
+                        </div>
+                    </section>
+                `;
+            } else if (currentView === 'pro') {
+                const bands = ['60Hz', '230Hz', '910Hz', '3.6kHz', '14kHz'];
+                container.innerHTML = `
+                    <section class="px-3.5 pt-4 space-y-4">
+                        <div class="pro-card rounded-3xl p-4">
+                            <div class="flex items-center justify-between mb-3">
+                                <div>
+                                    <h3 class="text-sm font-black text-white">PRO Studio DSP & Equalizer</h3>
+                                    <p class="text-[11px] text-gray-400">Kontrol audio & latar belakang PWA</p>
+                                </div>
+                                <span class="px-2 py-0.5 rounded bg-emerald-500/20 text-emerald-400 text-[10px] font-bold">Active</span>
+                            </div>
+                            <div class="grid grid-cols-5 gap-2 text-center py-3">
+                                ${bands.map((b, i) => `
+                                    <div class="pro-card rounded-xl p-2">
+                                        <div class="text-xs font-black text-amber-400 mb-1">+${eqBands[i]}dB</div>
+                                        <input type="range" min="-6" max="6" value="${eqBands[i]}" oninput="eqBands[${i}]=Number(this.value); renderView()" class="w-full accent-[#ff0033]">
+                                        <div class="text-[10px] text-gray-400 mt-1">${b}</div>
+                                    </div>
+                                `).join('')}
+                            </div>
+                            <div class="flex flex-wrap gap-2 pt-2">
+                                <button type="button" onclick="cyclePlaybackRate(); renderView()" class="px-3.5 py-2 rounded-xl bg-white/10 text-xs font-bold text-white">Kecepatan: ${playbackRate}x</button>
+                                <button type="button" onclick="syncRealtimeIndonesianMusic(true)" class="px-3.5 py-2 rounded-xl bg-[#ff0033] text-xs font-bold text-white">Paksa Sync Trending ID</button>
+                            </div>
+                        </div>
+                    </section>
+                `;
+            } else if (currentView === 'channel') {
+                const allCombined = [...channelPageVideos, ...officialArtistSongs, ...priorityChannelSongs, ...songsDB];
+                const uniqueCombined = Array.from(new Map(allCombined.map(item => [item.id, item])).values());
+                const artistSongs = uniqueCombined.filter(s =>
+                    s.artist.toLowerCase().includes(selectedChannelName.toLowerCase()) ||
+                    (selectedChannelHandle && s.channelHandle && s.channelHandle.toLowerCase() === selectedChannelHandle.toLowerCase()) ||
+                    (s.channelHandle && s.channelHandle.toLowerCase().includes(selectedChannelName.toLowerCase().replace(/\s+/g, '')))
+                );
+                const chMeta = resolvedChannelInfo[selectedChannelHandle] || Object.values(resolvedChannelInfo).find(c => c.title.toLowerCase() === selectedChannelName.toLowerCase());
+                container.innerHTML = `
+                    <section class="px-3.5 pt-3">
+                        <div class="flex items-center justify-between mb-3">
+                            <button type="button" onclick="switchView('home')" class="w-9 h-9 rounded-xl bg-white/10 flex items-center justify-center text-white">
+                                <svg class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="m15 18-6-6 6-6"/></svg>
+                            </button>
+                            <button type="button" onclick="switchView('explore')" class="w-9 h-9 rounded-xl bg-white/10 flex items-center justify-center text-white">
+                                <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>
+                            </button>
+                        </div>
+                        <div class="h-24 rounded-2xl bg-gradient-to-r from-orange-600 via-red-600 to-rose-700 mb-3"></div>
+                        <div class="flex items-center justify-between gap-3 mb-3">
+                            <div class="flex items-center gap-3 min-w-0">
+                                ${chMeta && chMeta.avatar
+                                    ? `<img src="${chMeta.avatar}" class="w-14 h-14 rounded-full object-cover border-2 border-white/20 shrink-0">`
+                                    : `<div class="w-14 h-14 rounded-full bg-indigo-500 flex items-center justify-center text-xl font-black text-white uppercase shrink-0">${selectedChannelName.charAt(0)}</div>`
+                                }
+                                <div class="min-w-0">
+                                    <h2 class="text-lg font-black text-white truncate">${selectedChannelName}</h2>
+                                    <p class="text-xs text-gray-400">${selectedChannelHandle || 'Topik Musik Indonesia'} • ${artistSongs.length} Rilisan</p>
+                                </div>
+                            </div>
+                            ${artistSongs.length ? `
+                                <button type="button" onclick="playSong('${artistSongs[0].id}')" class="px-3.5 py-1.5 rounded-full bg-white text-black text-xs font-black shrink-0 active:scale-95">
+                                    Putar Semua
+                                </button>
+                            ` : ''}
+                        </div>
+                        ${isLoadingChannelVideos ? `
+                            <div class="py-12 text-center text-xs text-amber-300 font-semibold animate-pulse">
+                                Mengambil daftar video musik terbaru dari ${selectedChannelName}...
+                            </div>
+                        ` : (artistSongs.length ? renderCatalogItems(artistSongs) : `
+                            <div class="py-12 text-center text-xs text-gray-400">
+                                Channel ini belum memiliki rilisan video musik publik.
+                            </div>
+                        `)}
+                    </section>
+                `;
+            }
+        }
+
+        // Inisialisasi Aplikasi
+        window.addEventListener('DOMContentLoaded', () => {
+            const bannerLogo = document.getElementById('banner-brand-logo');
+            if (bannerLogo) bannerLogo.src = BRAND_LOGO_URL;
+            setupPwaManifestAndSw();
+            renderMoodChips();
+            updatePlayerUI();
+            renderView();
+            startHeroAutoSlide();
+            loadYouTubePlayerAPI();
+            if (nativeAudio) {
+                nativeAudio.addEventListener('play', () => { isPlaying = true; updatePlayerUI(); updateMediaSession(); });
+                nativeAudio.addEventListener('pause', () => { if (currentSong && currentSong.audioUrl) { isPlaying = false; updatePlayerUI(); updateMediaSession(); } });
+                nativeAudio.addEventListener('ended', () => nextSong());
+                nativeAudio.addEventListener('timeupdate', () => { if (currentSong && currentSong.audioUrl) updateMediaSession(); });
+                nativeAudio.addEventListener('error', () => { if (currentSong && currentSong.audioUrl) { isPlaying = false; updatePlayerUI(); showToast('File audio gagal dimuat. Periksa file di Cloudflare R2.'); } });
+            }
+            loadCloudAudioTracks();
+            syncRealtimeIndonesianMusic(false);
+            startRealtimeTicker();
+        });
+    </script>
+</body>
+</html>
