@@ -778,7 +778,7 @@
 
                 if (fetched.length < 15) {
                     const q = `${selectedChannelName} official music video`;
-                    const sRes = await fetch(`/api/youtube/search?part=snippet&type=video&videoDuration=medium&order=relevance&maxResults=35&q=${encodeURIComponent(q)}&_ts=${Date.now()}`, { cache: 'no-store' });
+                    const sRes = await fetch(`/api/youtube/search?part=snippet&type=video&videoDuration=any&order=relevance&maxResults=35&q=${encodeURIComponent(q)}&_ts=${Date.now()}`, { cache: 'no-store' });
                     if (sRes.ok) {
                         const sData = await sRes.json();
                         if (sData.items && sData.items.length) {
@@ -843,7 +843,7 @@
             const collectedOfficial = [];
             await Promise.all(selectedSlice.map(async (art) => {
                 try {
-                    const searchUrl = `/api/youtube/search?part=snippet&type=video&videoDuration=medium&videoCategoryId=10&order=${orderMode}&maxResults=12&q=${encodeURIComponent(art.query)}&_ts=${Date.now()}`;
+                    const searchUrl = `/api/youtube/search?part=snippet&type=video&videoDuration=any&videoCategoryId=10&order=${orderMode}&maxResults=12&q=${encodeURIComponent(art.query)}&_ts=${Date.now()}`;
                     const res = await fetch(searchUrl, { cache: 'no-store' });
                     if (res.ok) {
                         const data = await res.json();
@@ -946,8 +946,8 @@
 
                     if (!channelVideos.length) {
                         const searchUrl = info && info.channelId
-                            ? `/api/youtube/search?part=snippet&type=video&videoDuration=medium&channelId=${info.channelId}&order=date&maxResults=12&_ts=${Date.now()}`
-                            : `/api/youtube/search?part=snippet&type=video&videoDuration=medium&maxResults=10&q=${encodeURIComponent(ch.query)}&_ts=${Date.now()}`;
+                            ? `/api/youtube/search?part=snippet&type=video&videoDuration=any&channelId=${info.channelId}&order=date&maxResults=12&_ts=${Date.now()}`
+                            : `/api/youtube/search?part=snippet&type=video&videoDuration=any&maxResults=10&q=${encodeURIComponent(ch.query)}&_ts=${Date.now()}`;
 
                         const vRes = await fetch(searchUrl, { cache: 'no-store' });
                         if (vRes.ok) {
@@ -1084,7 +1084,7 @@
                 }
             } catch (e) {}
 
-            // 2. Rilis Trending & Viral Terbaru Hari Ini + Ska Indonesia (videoDuration=medium untuk buang Shorts)
+            // 2. Rilis Trending & Viral Terbaru Hari Ini + Ska Indonesia (videoDuration=any untuk buang Shorts)
             try {
                 const twoWeeksAgo = new Date(Date.now() - 14 * 24 * 60 * 60 * 1000).toISOString();
                 const trendingQueries = [
@@ -1095,7 +1095,7 @@
                     "dangdut koplo live terbaru"
                 ];
                 const chosenQ = trendingQueries[Math.floor(Math.random() * trendingQueries.length)];
-                const searchUrl = `/api/youtube/search?part=snippet&type=video&videoDuration=medium&videoCategoryId=10&regionCode=ID&publishedAfter=${encodeURIComponent(twoWeeksAgo)}&order=viewCount&maxResults=16&q=${encodeURIComponent(chosenQ)}&_ts=${Date.now()}`;
+                const searchUrl = `/api/youtube/search?part=snippet&type=video&videoDuration=any&videoCategoryId=10&regionCode=ID&publishedAfter=${encodeURIComponent(twoWeeksAgo)}&order=viewCount&maxResults=16&q=${encodeURIComponent(chosenQ)}&_ts=${Date.now()}`;
                 const sRes = await fetch(searchUrl, { cache: 'no-store' });
                 if (sRes.ok) {
                     const sData = await sRes.json();
@@ -1179,7 +1179,7 @@
             youtubeSearchError = '';
             renderExploreResultsOnly();
             try {
-                const url = `/api/youtube/search?part=snippet&type=video&videoDuration=medium&maxResults=22&q=${encodeURIComponent(query)}`;
+                const url = `/api/youtube/search?part=snippet&type=video&videoDuration=any&maxResults=22&q=${encodeURIComponent(query)}`;
                 const res = await fetch(url, { cache: 'no-store' });
                 const data = await res.json().catch(() => ({}));
                 if (!res.ok) throw new Error(data.error?.message || data.message || `Pencarian gagal (HTTP ${res.status}).`);
@@ -1249,7 +1249,7 @@
                 const q = INFINITE_QUERIES[infiniteBatchIndex % INFINITE_QUERIES.length];
                 infiniteBatchIndex++;
                 try {
-                    const url = `/api/youtube/search?part=snippet&type=video&videoDuration=medium&videoCategoryId=10&regionCode=ID&maxResults=25&q=${encodeURIComponent(q)}&_ts=${Date.now()}_${b}`;
+                    const url = `/api/youtube/search?part=snippet&type=video&videoDuration=any&videoCategoryId=10&regionCode=ID&maxResults=25&q=${encodeURIComponent(q)}&_ts=${Date.now()}_${b}`;
                     const res = await fetch(url, { cache: 'no-store' });
                     if (res.ok) {
                         const data = await res.json();
