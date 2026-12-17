@@ -48,11 +48,13 @@ async function apifySearch(request,env){
    signal:AbortSignal.timeout(55000)
   });
  }catch(error){
+  await recordApiUsage(env,"apify",{ok:false,error:error?.message||"network"});
   return json({error:{message:"Tidak dapat menghubungi Apify.",detail:error?.name==="TimeoutError"?"Actor timeout":"Network error"}},502);
  }
  const raw=await response.text();
  let rows;try{rows=JSON.parse(raw);}catch{rows=[];}
  if(!response.ok){
+  await recordApiUsage(env,"apify",{ok:false,error:"HTTP "+response.status});
   const detail=Array.isArray(rows)?null:rows?.error?.message||rows?.message;
   return json({error:{message:detail||"Apify Actor gagal dijalankan.",status:response.status}},response.status===401||response.status===403?502:response.status);
  }
