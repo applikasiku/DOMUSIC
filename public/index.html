@@ -499,7 +499,7 @@
                     events: {
                         onReady: () => { ytReady = true; updatePlayerUI(); },
                         onStateChange: event => {
-                            if (event.data === YT.PlayerState.PLAYING) { isPlaying = true; updatePlayerUI(); updateMediaSession(); }
+                            if (event.data === YT.PlayerState.PLAYING) { isPlaying = true; updatePlayerUI(); updateMediaSession(); if (currentSong && typeof window.doMusicRecordPlay === 'function') window.doMusicRecordPlay(currentSong); }
                             else if (event.data === YT.PlayerState.PAUSED) { isPlaying = false; updatePlayerUI(); updateMediaSession(); }
                             else if (event.data === YT.PlayerState.ENDED) nextSong();
                         },
@@ -1794,6 +1794,27 @@
         activeProfile = p.data || {};
         activeRole = r.data?.role === "admin" ? "admin" : "user";
       }
+      let lastPlayRecorded = { id: "", at: 0 };
+      window.doMusicRecordPlay = async (song) => {
+        try {
+          if (!activeUser || !song?.id) return;
+          const videoId = String(song.id);
+          const now = Date.now();
+          if (lastPlayRecorded.id === videoId && now - lastPlayRecorded.at < 30000) return;
+          lastPlayRecorded = { id: videoId, at: now };
+          const duration = Number(song.durationSeconds ?? song.duration_seconds);
+          const payload = {
+            user_id: activeUser.id,
+            youtube_video_id: videoId,
+            title: String(song.title || "Video YouTube").slice(0, 300),
+            channel_title: String(song.artist || song.channelTitle || "").slice(0, 200) || null,
+            thumbnail_url: song.cover || song.thumbnail || null,
+            duration_seconds: Number.isFinite(duration) && duration >= 0 ? Math.round(duration) : null
+          };
+          const { error } = await client().from("play_history").insert(payload);
+          if (error) console.warn("DO Music play analytics:", error.message);
+        } catch (error) { console.warn("DO Music play analytics:", error.message); }
+      };
       function showAuthForm(message = "") {
         const isSignup = authMode === "signup";
         root().innerHTML = `
