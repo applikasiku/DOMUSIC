@@ -14,3 +14,7 @@ bucket_name = "do-music-audio"
 [[kv_namespaces]]
 binding = "API_USAGE_KV"
 id = "5dd37c941501401ea189514732e20af0"
+
+[vars]
+SUPABASE_URL = "https://quitfmowoeohlhhajbwx.supabase.co"
+SUPABASE_ANON_KEY = "sb_publishable_AQ6CN5TJG01RVrXtIHXTWg_IWWAXbQN"
