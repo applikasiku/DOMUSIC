@@ -64,6 +64,7 @@ async function apifySearch(request,env){
   const thumb=v.thumbnailUrl||"https://i.ytimg.com/vi/"+id+"/hqdefault.jpg";
   return {id:{kind:"youtube#video",videoId:id},snippet:{title:v.title||"Video YouTube",description:v.text||"",channelTitle:v.channelName||"YouTube",thumbnails:{high:{url:thumb},medium:{url:thumb},default:{url:thumb}}},contentDetails:{duration:durationToIso(v.duration)},statistics:{viewCount:String(v.viewCount||0),likeCount:String(v.likes||0)},url};
  }).filter(Boolean);
+ await recordApiUsage(env,"apify",{ok:true});
  return json({kind:"youtube#searchListResponse",items,pageInfo:{totalResults:items.length,resultsPerPage:items.length},source:"apify"},200);
 }
 
@@ -167,7 +168,7 @@ async function hybridSearch(request,env){
  const yt=await youtubeProxy(request,env);
  if(yt.ok){const data=await yt.clone().json().catch(()=>null);if(data&&!data.error&&Array.isArray(data.items)){data.source="youtube";return json(data);}}
  for(const provider of ["node","ytmusic"]){const result=await externalCatalogSearch(provider,request,env);if(result)return result;}
- if(env.APIFY_TOKEN){const result=await apifySearch(request,env);if(result.ok){const data=await result.clone().json().catch(()=>null);if(data&&!data.error){await recordApiUsage(env,"apify",{ok:true});return result;}}}
+ if(env.APIFY_TOKEN){const result=await apifySearch(request,env);if(result.ok){const data=await result.clone().json().catch(()=>null);if(data&&!data.error){return result;}}}
  return yt;
 }
 \nasync function youtubeProxy(request,env){
