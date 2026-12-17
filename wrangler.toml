@@ -10,3 +10,7 @@ binding = "ASSETS"
 [[r2_buckets]]
 binding = "DO_MUSIC_AUDIO"
 bucket_name = "do-music-audio"
+
+[[previews.r2_buckets]]
+binding = "DO_MUSIC_AUDIO"
+bucket_name = "do-music-audio-preview"
