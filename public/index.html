@@ -1399,6 +1399,8 @@
         }
 
         function openQueueModal() {
+            // Keep the YouTube iframe attached while the queue overlay is displayed.
+            mountYouTubeFrame('youtube-player-home-mount');
             const root = document.getElementById('pro-modals-root');
             if (!root) return;
             root.innerHTML = `
