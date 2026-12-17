@@ -135,6 +135,18 @@ async function youtubeProxy(request,env){
  }
  const body=await response.text();
  let parsed;try{parsed=JSON.parse(body);}catch{parsed={error:{message:"Respons YouTube API tidak valid."}};}
+ if(!response.ok){
+  const reason=parsed?.error?.errors?.[0]?.reason||parsed?.error?.status||"unknown";
+  const upstreamMessage=parsed?.error?.message||"YouTube API menolak permintaan.";
+  if(response.status===403){
+   parsed.error=parsed.error||{};
+   parsed.error.message="Akses YouTube Data API ditolak (403). "+upstreamMessage+" Kode: "+reason+". Periksa Google Cloud: YouTube Data API v3 harus aktif, API key valid, dan API restrictions harus mengizinkan YouTube Data API v3. Jika key dibatasi HTTP referrer, lepaskan pembatasan referrer karena permintaan dilakukan dari Cloudflare Worker.";
+   parsed.error.diagnostic={httpStatus:403,reason,endpoint};
+  }else{
+   parsed.error.message=upstreamMessage+" (HTTP "+response.status+", "+reason+").";
+   parsed.error.diagnostic={httpStatus:response.status,reason,endpoint};
+  }
+ }
  const headers=cors({"content-type":"application/json; charset=utf-8","cache-control":endpoint==="search"&&response.ok?"public, max-age=45":"no-store"});
  return new Response(JSON.stringify(parsed),{status:response.status,headers});
 }
