@@ -1635,6 +1635,7 @@
                             <svg class="w-4 h-4 text-gray-400 absolute left-3.5 top-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>
                             ${searchQuery ? `<button type="button" onclick="document.getElementById('explore-search-input').value=''; handleSearchInput('')" class="absolute right-3 top-2.5 w-6 h-6 rounded-full bg-white/10 text-xs text-gray-300">✕</button>` : ''}
                         </div>
+                        ${renderDoMusicAd('explore_feed')}
                         <div id="explore-results-box"></div>
                     </section>
                 `;
