@@ -1580,8 +1580,9 @@
                             ${['Semua','Trending','Pop Indo','Dangdut Koplo','Rock & Indie','Ska & Reggae'].map(m => `<button onclick="selectMood('${m}')" class="shrink-0 px-4 py-2 rounded-full text-xs font-bold ${activeMood===m?'bg-white text-black':'bg-[#242424] text-white hover:bg-[#343434]'}">${m}</button>`).join('')}
                         </div>
                     </section>
-                    ${row('Pilihan untuk Anda','Rekomendasi musik dari YouTube',picks)}
-                    ${row('Sedang tren','Video musik populer di Indonesia',featured)}
+                    ${catalogSettings.featuredFirst === false
+                        ? row('Pilihan untuk Anda','Rekomendasi musik dari YouTube',picks) + row('Sedang tren','Video musik populer di Indonesia',featured)
+                        : row('Sedang tren','Video musik populer di Indonesia',featured) + row('Pilihan untuk Anda','Rekomendasi musik dari YouTube',picks)}
                     ${row('Artis dan label resmi','Jelajahi kanal musik pilihan',fresh)}
                     <section class="ytm-section">
                         <div class="px-4 mb-3"><h2 class="text-lg sm:text-xl font-extrabold">Jelajahi kanal</h2><p class="text-xs text-zinc-400 mt-0.5">Musik dari kanal yang bisa Anda ikuti</p></div>
