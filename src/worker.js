@@ -68,7 +68,7 @@ async function apifySearch(request,env){
 }
 
 async function ytmusicSearch(request,env){
- const base=(env.YTMUSIC_API_URL||"").replace(/\\/$/,"");
+ const base=(env.YTMUSIC_API_URL||"").replace(/\/$/,"");
  if(!base)return null;
  const incoming=new URL(request.url);
  const q=(incoming.searchParams.get("q")||"").trim();
