@@ -107,8 +107,72 @@ async function ytmusicSearch(request,env){
  }
 }
 
-async function youtubeProxy(request,env){
- if(!env.YOUTUBE_API_KEY)return json({error:{message:"Secret YOUTUBE_API_KEY belum dikonfigurasi."}},503);
+
+function youtubeKeys(env){
+ const keys=[];
+ if(env.YOUTUBE_API_KEYS){try{const v=JSON.parse(env.YOUTUBE_API_KEYS);if(Array.isArray(v))keys.push(...v.filter(x=>typeof x==="string"&&x.trim()).map(x=>x.trim()));}catch{keys.push(...String(env.YOUTUBE_API_KEYS).split(/[\\n,;]+/).map(x=>x.trim()).filter(Boolean));}}
+ for(let i=1;i<=10;i++){const v=env["YOUTUBE_API_KEY_"+i];if(v&& !keys.includes(v.trim()))keys.push(v.trim());}
+ if(env.YOUTUBE_API_KEY&&!keys.includes(env.YOUTUBE_API_KEY.trim()))keys.push(env.YOUTUBE_API_KEY.trim());
+ return keys;
+}
+function monthKey(){return new Date().toISOString().slice(0,7);}
+async function recordApiUsage(env,provider,{units=0,ok=true,keyAlias=null,error=null}={}){
+ if(!env.API_USAGE_KV)return;
+ try{
+  const key="usage:"+monthKey();const current=await env.API_USAGE_KV.get(key,"json")||{month:monthKey(),providers:{},keys:{}};
+  const p=current.providers[provider]||{calls:0,success:0,errors:0,estimatedUnits:0};
+  p.calls++;if(ok)p.success++;else p.errors++;p.estimatedUnits+=units;current.providers[provider]=p;
+  if(keyAlias){const k=current.keys[keyAlias]||{calls:0,quotaErrors:0,estimatedUnits:0};k.calls++;k.estimatedUnits+=units;if(!ok)k.quotaErrors++;current.keys[keyAlias]=k;}
+  await env.API_USAGE_KV.put(key,JSON.stringify(current),{expirationTtl:60*60*24*100});
+ }catch(_){}
+}
+function youtubeUnitCost(endpoint){return endpoint==="search"?100:1;}
+async function apiUsage(env){
+ if(!env.API_USAGE_KV)return {available:false,month:monthKey(),providers:{},keys:{}};
+ try{return await env.API_USAGE_KV.get("usage:"+monthKey(),"json")||{available:true,month:monthKey(),providers:{},keys:{}};}
+ catch{return {available:false,month:monthKey(),providers:{},keys:{}};}
+}
+function providerStatus(env,usage){
+ const keys=youtubeKeys(env);
+ return {ok:true,month:monthKey(),providers:[
+  {id:"youtube",name:"YouTube Data API v3",configured:keys.length>0,keyCount:keys.length,mode:"official_api",estimatedUnits:usage.providers?.youtube?.estimatedUnits||0,calls:usage.providers?.youtube?.calls||0,success:usage.providers?.youtube?.success||0,errors:usage.providers?.youtube?.errors||0},
+  {id:"apify",name:"Apify YouTube Search",configured:!!env.APIFY_TOKEN,mode:"actor",calls:usage.providers?.apify?.calls||0,success:usage.providers?.apify?.success||0,errors:usage.providers?.apify?.errors||0},
+  {id:"node",name:"node-youtube-music",configured:!!(env.NODE_YTMUSIC_API_URL&&env.NODE_YTMUSIC_API_TOKEN),mode:"external_node_service",calls:usage.providers?.node?.calls||0,success:usage.providers?.node?.success||0,errors:usage.providers?.node?.errors||0},
+  {id:"ytmusic",name:"ytmusicapi",configured:!!(env.YTMUSIC_API_URL&&env.YTMUSIC_API_TOKEN),mode:"external_python_service",calls:usage.providers?.ytmusic?.calls||0,success:usage.providers?.ytmusic?.success||0,errors:usage.providers?.ytmusic?.errors||0}
+ ],usageAvailable:!!env.API_USAGE_KV,keyUsage:usage.keys||{}};
+}
+async function externalCatalogSearch(provider,request,env){
+ const isNode=provider==="node";const base=((isNode?env.NODE_YTMUSIC_API_URL:env.YTMUSIC_API_URL)||"").replace(/\\/$/,"");
+ const token=isNode?env.NODE_YTMUSIC_API_TOKEN:env.YTMUSIC_API_TOKEN;
+ if(!base||!token)return null;
+ const incoming=new URL(request.url),q=(incoming.searchParams.get("q")||"").trim();
+ if(!q)return json({error:{message:"Parameter q wajib diisi."}},400);
+ const limit=Math.min(25,Math.max(1,Number(incoming.searchParams.get("maxResults")||20)||20));
+ try{
+  const upstream=new URL(base+"/search");upstream.searchParams.set("q",q);upstream.searchParams.set("limit",String(limit));
+  const res=await fetch(upstream,{headers:{accept:"application/json","authorization":"Bearer "+token},signal:AbortSignal.timeout(12000)});
+  if(!res.ok)throw new Error("HTTP "+res.status);
+  const payload=await res.json();const rows=Array.isArray(payload)?payload:(payload.items||[]);
+  const items=rows.map(v=>{
+   const id=v.id?.videoId||v.youtubeId||v.videoId||v.id;
+   if(!id||typeof id!=="string")return null;
+   const thumb=v.snippet?.thumbnails?.high?.url||v.thumbnailUrl||v.thumbnail||"https://i.ytimg.com/vi/"+id+"/hqdefault.jpg";
+   return {id:{kind:"youtube#video",videoId:id},snippet:{title:v.snippet?.title||v.title||"Video YouTube",description:v.snippet?.description||v.description||"",channelTitle:v.snippet?.channelTitle||v.artist||v.artists?.map(a=>a.name||a).join(", ")||"YouTube Music",thumbnails:{high:{url:thumb},medium:{url:thumb},default:{url:thumb}}},contentDetails:{duration:durationToIso(v.contentDetails?.duration||v.duration)},source:provider};
+  }).filter(Boolean);
+  await recordApiUsage(env,provider,{ok:true});
+  return json({kind:"youtube#searchListResponse",items,pageInfo:{totalResults:items.length,resultsPerPage:items.length},source:provider});
+ }catch(error){await recordApiUsage(env,provider,{ok:false,error:error.message});return null;}
+}
+async function hybridSearch(request,env){
+ const yt=await youtubeProxy(request,env);
+ if(yt.ok){const data=await yt.clone().json().catch(()=>null);if(data&&!data.error&&Array.isArray(data.items)){data.source="youtube";return json(data);}}
+ for(const provider of ["node","ytmusic"]){const result=await externalCatalogSearch(provider,request,env);if(result)return result;}
+ if(env.APIFY_TOKEN){const result=await apifySearch(request,env);if(result.ok){const data=await result.clone().json().catch(()=>null);if(data&&!data.error){await recordApiUsage(env,"apify",{ok:true});return result;}}}
+ return yt;
+}
+\nasync function youtubeProxy(request,env){
+ const keys=youtubeKeys(env);
+ if(!keys.length)return json({error:{message:"Belum ada YouTube Data API key. Atur YOUTUBE_API_KEY_1, YOUTUBE_API_KEY_2, dan seterusnya di Cloudflare Worker Secrets."}},503);
  const incoming=new URL(request.url);
  const endpoint=incoming.pathname.replace(/^\/api\/youtube\/?/,"");
  const allowed=new Set(["videos","search","channels","playlistItems"]);
@@ -126,28 +190,35 @@ async function youtubeProxy(request,env){
   upstream.searchParams.set("maxResults",String(Math.min(25,Math.max(1,Number(upstream.searchParams.get("maxResults")||20)||20))));
   if(!upstream.searchParams.has("part"))upstream.searchParams.set("part","snippet");
  }
- upstream.searchParams.set("key",env.YOUTUBE_API_KEY);
- let response;
- try{
-  response=await fetch(upstream,{headers:{accept:"application/json"},signal:AbortSignal.timeout(12000)});
- }catch(error){
-  return json({error:{message:"Tidak dapat menghubungi YouTube API.",detail:error?.name==="TimeoutError"?"Upstream timeout":"Network error"}},502);
- }
- const body=await response.text();
- let parsed;try{parsed=JSON.parse(body);}catch{parsed={error:{message:"Respons YouTube API tidak valid."}};}
- if(!response.ok){
-  const reason=parsed?.error?.errors?.[0]?.reason||parsed?.error?.status||"unknown";
-  const upstreamMessage=parsed?.error?.message||"YouTube API menolak permintaan.";
-  if(response.status===403){
-   parsed.error=parsed.error||{};
-   parsed.error.message="Akses YouTube Data API ditolak (403). "+upstreamMessage+" Kode: "+reason+". Periksa Google Cloud: YouTube Data API v3 harus aktif, API key valid, dan API restrictions harus mengizinkan YouTube Data API v3. Jika key dibatasi HTTP referrer, lepaskan pembatasan referrer karena permintaan dilakukan dari Cloudflare Worker.";
-   parsed.error.diagnostic={httpStatus:403,reason,endpoint};
-  }else{
-   parsed.error.message=upstreamMessage+" (HTTP "+response.status+", "+reason+").";
-   parsed.error.diagnostic={httpStatus:response.status,reason,endpoint};
+ const unitCost=youtubeUnitCost(endpoint);
+ let lastResponse=null,lastParsed=null,lastReason="unknown";
+ const start=Number(await env.API_USAGE_KV?.get("youtube:key-index")||"0")%keys.length;
+ for(let attempt=0;attempt<keys.length;attempt++){
+  const index=(start+attempt)%keys.length,keyAlias="YOUTUBE_API_KEY_"+(index+1);
+  const target=new URL(upstream);target.searchParams.set("key",keys[index]);
+  let response,parsed;
+  try{response=await fetch(target,{headers:{accept:"application/json"},signal:AbortSignal.timeout(12000)});}
+  catch(error){await recordApiUsage(env,"youtube",{units:unitCost,ok:false,keyAlias,error:error.message});continue;}
+  const body=await response.text();try{parsed=JSON.parse(body);}catch{parsed={error:{message:"Respons YouTube API tidak valid."}};}
+  if(response.ok){
+   await recordApiUsage(env,"youtube",{units:unitCost,ok:true,keyAlias});
+   if(env.API_USAGE_KV)await env.API_USAGE_KV.put("youtube:key-index",String(index));
+   const headers=cors({"content-type":"application/json; charset=utf-8","cache-control":endpoint==="search"?"public, max-age=45":"no-store"});
+   return new Response(JSON.stringify(parsed),{status:200,headers});
   }
+  const reason=parsed?.error?.errors?.[0]?.reason||parsed?.error?.status||"unknown";
+  lastResponse=response;lastParsed=parsed;lastReason=reason;
+  await recordApiUsage(env,"youtube",{units:unitCost,ok:false,keyAlias,error:reason});
+  const canRotate=response.status===403||response.status===429||["quotaExceeded","dailyLimitExceeded","userRateLimitExceeded","keyInvalid","forbidden"].includes(reason);
+  if(!canRotate)break;
+  if(env.API_USAGE_KV)await env.API_USAGE_KV.put("youtube:key-index",String((index+1)%keys.length));
  }
- const headers=cors({"content-type":"application/json; charset=utf-8","cache-control":endpoint==="search"&&response.ok?"public, max-age=45":"no-store"});
- return new Response(JSON.stringify(parsed),{status:response.status,headers});
+ const parsed=lastParsed||{error:{message:"Semua YouTube API key gagal atau tidak dapat dijangkau."}};
+ const status=lastResponse?.status||502;
+ const message=parsed?.error?.message||"YouTube API menolak permintaan.";
+ parsed.error=parsed.error||{};
+ parsed.error.message="Semua "+keys.length+" konfigurasi YouTube API dicoba. "+message+" Kode: "+lastReason+". Periksa apakah key berasal dari project Google Cloud berbeda dan YouTube Data API v3 aktif.";
+ parsed.error.diagnostic={httpStatus:status,reason:lastReason,endpoint,keyCount:keys.length};
+ return new Response(JSON.stringify(parsed),{status,headers:cors({"content-type":"application/json; charset=utf-8","cache-control":"no-store"})});
 }
-export default {async fetch(request,env){const u=new URL(request.url);if(request.method==="OPTIONS")return new Response(null,{status:204,headers:cors()});if(u.pathname==="/api/health")return json({ok:true,app:"DO Music PRO",r2Configured:!!env.DO_MUSIC_AUDIO,youtubeConfigured:!!env.YOUTUBE_API_KEY,apifyConfigured:!!env.APIFY_TOKEN,ytmusicConfigured:!!(env.YTMUSIC_API_URL&&env.YTMUSIC_API_TOKEN)});if(u.pathname==="/api/tracks"&&(request.method==="GET"||request.method==="HEAD"))return listTracks(env,request);if(u.pathname==="/api/apify/search"&&request.method==="GET")return apifySearch(request,env);if(u.pathname==="/api/youtube/search"&&request.method==="GET"&&env.YTMUSIC_API_URL&&env.YTMUSIC_API_TOKEN)return ytmusicSearch(request,env);if(u.pathname==="/api/youtube/search"&&request.method==="GET"&&env.APIFY_TOKEN)return apifySearch(request,env);if(u.pathname.startsWith("/api/youtube/")&&request.method==="GET")return youtubeProxy(request,env);if(u.pathname.startsWith("/media/")&&(request.method==="GET"||request.method==="HEAD")){let key;try{key=decodeURIComponent(u.pathname.slice(7));}catch{return new Response("Invalid key",{status:400});}return streamAudio(request,env,key);}return env.ASSETS.fetch(request);}};
+export default {async fetch(request,env){const u=new URL(request.url);if(request.method==="OPTIONS")return new Response(null,{status:204,headers:cors()});if(u.pathname==="/api/health")return json({ok:true,app:"DO Music PRO",r2Configured:!!env.DO_MUSIC_AUDIO,youtubeConfigured:youtubeKeys(env).length>0,youtubeKeyCount:youtubeKeys(env).length,apifyConfigured:!!env.APIFY_TOKEN,nodeYoutubeMusicConfigured:!!(env.NODE_YTMUSIC_API_URL&&env.NODE_YTMUSIC_API_TOKEN),ytmusicConfigured:!!(env.YTMUSIC_API_URL&&env.YTMUSIC_API_TOKEN)});if(u.pathname==="/api/providers/status"&&request.method==="GET"){const usage=await apiUsage(env);return json(providerStatus(env,usage));}if(u.pathname==="/api/tracks"&&(request.method==="GET"||request.method==="HEAD"))return listTracks(env,request);if(u.pathname==="/api/apify/search"&&request.method==="GET")return apifySearch(request,env);if(u.pathname==="/api/youtube/search"&&request.method==="GET")return hybridSearch(request,env);if(u.pathname.startsWith("/api/youtube/")&&request.method==="GET")return youtubeProxy(request,env);if(u.pathname.startsWith("/media/")&&(request.method==="GET"||request.method==="HEAD")){let key;try{key=decodeURIComponent(u.pathname.slice(7));}catch{return new Response("Invalid key",{status:400});}return streamAudio(request,env,key);}return env.ASSETS.fetch(request);}};
