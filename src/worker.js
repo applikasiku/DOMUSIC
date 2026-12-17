@@ -246,25 +246,51 @@ async function featuredChannelResponse(env){
  const data=await loadFeaturedChannels(env);
  return json({kind:"youtube#featuredChannelList",items:data.items,source:data.cached?"featured-cache":"featured-channel",cached:!!data.cached,updatedAt:data.updatedAt||null,warning:data.warning||null});
 }
+async function loadPublicSetting(env,key){
+ let base=env.SUPABASE_URL||"https://quitfmowoeohlhhajbwx.supabase.co";
+ if(base.endsWith("/"))base=base.slice(0,-1);
+ const anon=env.SUPABASE_ANON_KEY||"";
+ if(!anon)return {};
+ const cacheKey=new Request("https://do-music-config.invalid/"+encodeURIComponent(key));
+ try{const cached=await caches.default.match(cacheKey);if(cached)return await cached.json();}catch(_){}
+ try{
+  const u=new URL(base+"/rest/v1/site_settings");u.searchParams.set("select","setting_value");u.searchParams.set("setting_key","eq."+key);u.searchParams.set("is_public","eq.true");
+  const r=await fetch(u,{headers:{apikey:anon,authorization:"Bearer "+anon,accept:"application/json"},signal:AbortSignal.timeout(5000)});
+  if(!r.ok)return {};
+  const rows=await r.json(),value=rows?.[0]?.setting_value||{};
+  try{await caches.default.put(cacheKey,new Response(JSON.stringify(value),{headers:{"content-type":"application/json","cache-control":"public, max-age=30"}}));}catch(_){}
+  return value;
+ }catch(_){return {}}
+}
 async function hybridSearch(request,env){
- const yt=await youtubeProxy(request,env);
- let data=yt.ok?await yt.clone().json().catch(()=>null):null;
- if(!data||data.error||!Array.isArray(data.items)){
-  for(const provider of ["node","ytmusic"]){const result=await externalCatalogSearch(provider,request,env);if(result){data=await result.clone().json().catch(()=>null);if(data&&!data.error&&Array.isArray(data.items))break;}}
- }
- if(!data||data.error||!Array.isArray(data.items)){
-  if(env.APIFY_TOKEN){const result=await apifySearch(request,env);if(result.ok){data=await result.clone().json().catch(()=>null);}}
+ const settings=await loadPublicSetting(env,"api");
+ const url=new URL(request.url);
+ const maxResults=Math.min(50,Math.max(1,Number(settings.maxResults)||20));
+ url.searchParams.set("maxResults",String(maxResults));
+ const tunedRequest=new Request(url.toString(),request);
+ const preferred=["youtube","node","ytmusic","apify"].includes(settings.provider)?settings.provider:"auto";
+ const order=preferred==="auto"?["youtube","node","ytmusic","apify"]:[preferred,...(settings.fallback===false?[]:["youtube","node","ytmusic","apify"].filter(x=>x!==preferred))];
+ let result=null,data=null,usedProvider=null;
+ for(const provider of order){
+  if(provider==="youtube")result=await youtubeProxy(tunedRequest,env);
+  else if(provider==="node"||provider==="ytmusic")result=await externalCatalogSearch(provider,tunedRequest,env);
+  else if(provider==="apify"&&env.APIFY_TOKEN)result=await apifySearch(tunedRequest,env);
+  else continue;
+  if(!result)continue;
+  const payload=await result.clone().json().catch(()=>null);
+  if(result.ok&&payload&&!payload.error&&Array.isArray(payload.items)){data=payload;usedProvider=provider;break;}
  }
  const featured=await loadFeaturedChannels(env);
  if(data&&!data.error&&Array.isArray(data.items)){
   const ids=new Set(data.items.map(x=>x.id?.videoId||x.id).filter(Boolean));
   const extras=featured.items.filter(x=>!ids.has(x.id));
   data.items=[...extras.map(x=>({kind:"youtube#searchResult",id:{kind:"youtube#video",videoId:x.id},snippet:{title:x.title,description:x.description,channelTitle:x.channelTitle,channelId:x.channelId,publishedAt:x.publishedAt,thumbnails:{high:{url:x.cover}}},featuredChannel:true}),...data.items];
-  data.source=yt.ok?"youtube+featured":"fallback+featured";
-  return json(data);
+  data.source=usedProvider+"+featured";
+  const ttl=Math.max(0,Math.min(3600,Number(settings.cacheSeconds)||45));
+  return new Response(JSON.stringify(data),{status:200,headers:{"content-type":"application/json; charset=utf-8","cache-control":ttl?"public, max-age="+ttl:"no-store"}});
  }
  if(featured.items.length)return json({kind:"youtube#searchListResponse",items:featured.items.map(x=>({kind:"youtube#searchResult",id:{kind:"youtube#video",videoId:x.id},snippet:{title:x.title,description:x.description,channelTitle:x.channelTitle,channelId:x.channelId,publishedAt:x.publishedAt,thumbnails:{high:{url:x.cover}}},featuredChannel:true})),source:"featured-cache",cached:featured.cached});
- return yt;
+ return result||json({error:{message:"Semua provider pencarian tidak tersedia."}},503);
 }
 async function youtubeProxy(request,env){
  const keys=youtubeKeys(env);
