@@ -1652,6 +1652,7 @@
                                 <button type="button" onclick="createNewPlaylist()" class="px-4 h-9 rounded-xl bg-[#ff0033] text-white text-xs font-black">Buat</button>
                             </div>
                         </div>
+                        ${renderDoMusicAd('library')}
                         <div>
                             <h3 class="text-sm font-black text-white mb-2.5">Playlist Saya (${userPlaylists.length})</h3>
                             <div class="grid grid-cols-2 sm:grid-cols-3 gap-2.5">
@@ -2002,7 +2003,7 @@
                 const campaign = campaigns.get(slot.campaign_id);
                 const enabled = slot.placement === "home_feed" ? slotEnabled.home === true :
                   slot.placement === "explore_feed" ? slotEnabled.search === true :
-                  slot.placement === "library" ? slotEnabled.feed === true : false;
+                  slot.placement === "library" ? (slotEnabled.feed === true || slotEnabled.playlist === true) : false;
                 return !!campaign && enabled;
               }).map(slot => ({ ...campaigns.get(slot.campaign_id), placement: slot.placement }));
             }
