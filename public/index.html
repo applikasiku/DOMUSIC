@@ -27,6 +27,13 @@
         }
         .no-scrollbar::-webkit-scrollbar { display: none; }
         .no-scrollbar { -ms-overflow-style: none; scrollbar-width: none; }
+
+        #youtube-player-frame { width: 100%; max-width: 100%; transition: max-width .2s ease; }
+        #youtube-playback-panel[data-playback-mode="music"] #youtube-player-frame { max-width: 360px; }
+        #youtube-playback-panel[data-playback-mode="video"] #youtube-player-frame { max-width: 100%; }
+        #youtube-playback-panel .mode-active { background: #dc2626; color: #fff; }
+        #youtube-playback-panel .mode-inactive { background: transparent; color: #a1a1aa; }
+
         .ytm-section { margin-top: 1.25rem; }\n        .ytm-tile { min-width: 0; }\n        .pro-glass {
             background: rgba(12, 12, 16, 0.88);
             backdrop-filter: blur(20px);
@@ -172,7 +179,19 @@
     </header>
 
     <!-- Main Scrollable Viewport -->
-    <section id="youtube-playback-panel" class="hidden max-w-xl mx-auto px-3 pt-3"><div class="rounded-2xl overflow-hidden border border-white/10 bg-black shadow-xl"><div class="aspect-video w-full"><div id="yt-hidden-player" class="w-full h-full"></div></div><p class="px-3 py-2 text-[10px] text-gray-400">Pemutaran YouTube mengikuti kontrol dan kebijakan YouTube.</p></div></section>
+    <section id="youtube-playback-panel" class="hidden max-w-3xl mx-auto px-3 pt-3" data-playback-mode="music">
+        <div class="flex items-center justify-between gap-3 mb-3">
+            <div class="min-w-0"><p class="text-xs font-bold text-white">MODE PEMUTARAN</p><p id="playback-mode-caption" class="text-[10px] text-zinc-400">YouTube Music · tampilan ringkas</p></div>
+            <div class="inline-flex rounded-xl border border-white/10 bg-zinc-900 p-1 gap-1 shrink-0">
+                <button id="mode-video-btn" type="button" onclick="setPlaybackMode('video')" aria-pressed="false" class="px-3 py-2 rounded-lg text-xs font-bold text-zinc-400 transition-colors">▶ Video</button>
+                <button id="mode-music-btn" type="button" onclick="setPlaybackMode('music')" aria-pressed="true" class="px-3 py-2 rounded-lg text-xs font-bold bg-red-600 text-white transition-colors">♫ Music</button>
+            </div>
+        </div>
+        <div id="youtube-player-frame" class="rounded-2xl overflow-hidden border border-white/10 bg-black shadow-xl mx-auto">
+            <div class="aspect-video w-full"><div id="yt-hidden-player" class="w-full h-full"></div></div>
+            <p class="px-3 py-2 text-[10px] text-gray-400">Pemutaran menggunakan YouTube IFrame dan mengikuti kontrol serta kebijakan YouTube.</p>
+        </div>
+    </section>
     <main id="app-content" class="max-w-7xl mx-auto pb-[155px] min-h-screen"></main>
 
     <!-- Floating Mini Player -->
@@ -305,6 +324,7 @@
         let isLoadingChannelVideos = false;
         let currentSong = null;
         let isPlaying = false;
+        let playbackMode = 'music';
 
         // Utility & Anti-Shorts Duration Filter Helpers
         function showToast(msg) {
@@ -533,6 +553,29 @@
         function pauseOtherPlayer() {
             // YouTube is the only playback source in this edition.
             if (ytReady && ytPlayer && typeof ytPlayer.pauseVideo === 'function') { try { ytPlayer.pauseVideo(); } catch (e) {} }
+        }
+
+        function setPlaybackMode(mode) {
+            if (mode !== 'video' && mode !== 'music') return;
+            playbackMode = mode;
+            const panel = document.getElementById('youtube-playback-panel');
+            const videoBtn = document.getElementById('mode-video-btn');
+            const musicBtn = document.getElementById('mode-music-btn');
+            const caption = document.getElementById('playback-mode-caption');
+            if (panel) panel.dataset.playbackMode = mode;
+            if (videoBtn) {
+                videoBtn.classList.toggle('mode-active', mode === 'video');
+                videoBtn.classList.toggle('mode-inactive', mode !== 'video');
+                videoBtn.setAttribute('aria-pressed', String(mode === 'video'));
+            }
+            if (musicBtn) {
+                musicBtn.classList.toggle('mode-active', mode === 'music');
+                musicBtn.classList.toggle('mode-inactive', mode !== 'music');
+                musicBtn.setAttribute('aria-pressed', String(mode === 'music'));
+            }
+            if (caption) caption.textContent = mode === 'video'
+                ? 'YouTube Video · tampilan lebar'
+                : 'YouTube Music · tampilan ringkas';
         }
 
         async function playSong(songId) {

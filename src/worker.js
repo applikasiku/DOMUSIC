@@ -1,3 +1,4 @@
+import { searchMusics } from "node-youtube-music";
 const JSON_HEADERS={"content-type":"application/json; charset=utf-8","cache-control":"no-store"};
 function json(data,status=200){return new Response(JSON.stringify(data),{status,headers:JSON_HEADERS});}
 function cors(extra={}){return {"access-control-allow-origin":"*","access-control-allow-methods":"GET, HEAD, OPTIONS","access-control-allow-headers":"Range, Content-Type","access-control-expose-headers":"Accept-Ranges, Content-Length, Content-Range",...extra};}
@@ -68,7 +69,7 @@ async function apifySearch(request,env){
 }
 
 async function ytmusicSearch(request,env){
- const base=(env.YTMUSIC_API_URL||"").replace(/\\/$/,"");
+ const base=(env.YTMUSIC_API_URL||"").replace(/\/$/,"");
  if(!base)return null;
  const incoming=new URL(request.url);
  const q=(incoming.searchParams.get("q")||"").trim();
@@ -107,6 +108,50 @@ async function ytmusicSearch(request,env){
  }
 }
 
+async function nodeYoutubeMusicSearch(request,env){
+ const incoming=new URL(request.url);
+ const q=(incoming.searchParams.get("q")||"").trim();
+ if(!q)return null;
+ if(q.length>120)return json({error:{message:"Kata kunci maksimal 120 karakter."}},400);
+ const maxResults=Math.min(25,Math.max(1,Number(incoming.searchParams.get("maxResults")||20)||20));
+ const cacheUrl=new URL("/__node-ytmusic-cache",incoming.origin);
+ cacheUrl.searchParams.set("q",q.toLowerCase());
+ cacheUrl.searchParams.set("limit",String(maxResults));
+ const cacheKey=new Request(cacheUrl.toString(),{method:"GET"});
+ try{
+  const cached=await caches.default.match(cacheKey);
+  if(cached)return cached;
+ }catch(_){}
+ try{
+  const results=await searchMusics(q);
+  const items=(Array.isArray(results)?results:[]).slice(0,maxResults).map((song)=>{
+   const videoId=song.youtubeId;
+   if(!videoId)return null;
+   const artist=(song.artists||[]).map((a)=>a?.name).filter(Boolean).join(", ")||"YouTube Music";
+   const thumbnail=song.thumbnailUrl||"https://i.ytimg.com/vi/"+videoId+"/hqdefault.jpg";
+   const seconds=Number(song.duration?.totalSeconds||0);
+   return {
+    id:{kind:"youtube#video",videoId},
+    snippet:{
+     title:song.title||"Video YouTube",
+     description:song.album||"",
+     channelTitle:artist,
+     thumbnails:{high:{url:thumbnail},medium:{url:thumbnail},default:{url:thumbnail}}
+    },
+    contentDetails:{duration:seconds>0?durationToIso(seconds):""}
+   };
+  }).filter(Boolean);
+  if(!items.length)return null;
+  const payload={kind:"youtube#searchListResponse",items,pageInfo:{totalResults:items.length,resultsPerPage:items.length},source:"node-youtube-music"};
+  const result=new Response(JSON.stringify(payload),{status:200,headers:{"content-type":"application/json; charset=utf-8","cache-control":"public, max-age=90"}});
+  try{await caches.default.put(cacheKey,result.clone());}catch(_){}
+  return result;
+ }catch(error){
+  console.error("node-youtube-music search failed:",error?.message||error);
+  return null;
+ }
+}
+
 async function youtubeProxy(request,env){
  if(!env.YOUTUBE_API_KEY)return json({error:{message:"Secret YOUTUBE_API_KEY belum dikonfigurasi."}},503);
  const incoming=new URL(request.url);
@@ -138,4 +183,4 @@ async function youtubeProxy(request,env){
  const headers=cors({"content-type":"application/json; charset=utf-8","cache-control":endpoint==="search"&&response.ok?"public, max-age=45":"no-store"});
  return new Response(JSON.stringify(parsed),{status:response.status,headers});
 }
-export default {async fetch(request,env){const u=new URL(request.url);if(request.method==="OPTIONS")return new Response(null,{status:204,headers:cors()});if(u.pathname==="/api/health")return json({ok:true,app:"DO Music PRO",r2Configured:!!env.DO_MUSIC_AUDIO,youtubeConfigured:!!env.YOUTUBE_API_KEY,apifyConfigured:!!env.APIFY_TOKEN,ytmusicConfigured:!!(env.YTMUSIC_API_URL&&env.YTMUSIC_API_TOKEN)});if(u.pathname==="/api/tracks"&&(request.method==="GET"||request.method==="HEAD"))return listTracks(env,request);if(u.pathname==="/api/apify/search"&&request.method==="GET")return apifySearch(request,env);if(u.pathname==="/api/youtube/search"&&request.method==="GET"&&env.YTMUSIC_API_URL&&env.YTMUSIC_API_TOKEN)return ytmusicSearch(request,env);if(u.pathname==="/api/youtube/search"&&request.method==="GET"&&env.APIFY_TOKEN)return apifySearch(request,env);if(u.pathname.startsWith("/api/youtube/")&&request.method==="GET")return youtubeProxy(request,env);if(u.pathname.startsWith("/media/")&&(request.method==="GET"||request.method==="HEAD")){let key;try{key=decodeURIComponent(u.pathname.slice(7));}catch{return new Response("Invalid key",{status:400});}return streamAudio(request,env,key);}return env.ASSETS.fetch(request);}};
+export default {async fetch(request,env){const u=new URL(request.url);if(request.method==="OPTIONS")return new Response(null,{status:204,headers:cors()});if(u.pathname==="/api/health")return json({ok:true,app:"DO Music PRO",r2Configured:!!env.DO_MUSIC_AUDIO,youtubeConfigured:!!env.YOUTUBE_API_KEY,apifyConfigured:!!env.APIFY_TOKEN,ytmusicConfigured:!!(env.YTMUSIC_API_URL&&env.YTMUSIC_API_TOKEN)});if(u.pathname==="/api/tracks"&&(request.method==="GET"||request.method==="HEAD"))return listTracks(env,request);if(u.pathname==="/api/apify/search"&&request.method==="GET")return apifySearch(request,env);if(u.pathname==="/api/youtube/search"&&request.method==="GET"){const nativeSearch=await nodeYoutubeMusicSearch(request,env);if(nativeSearch)return nativeSearch;}if(u.pathname==="/api/youtube/search"&&request.method==="GET"&&env.YTMUSIC_API_URL&&env.YTMUSIC_API_TOKEN)return ytmusicSearch(request,env);if(u.pathname==="/api/youtube/search"&&request.method==="GET"&&env.APIFY_TOKEN)return apifySearch(request,env);if(u.pathname.startsWith("/api/youtube/")&&request.method==="GET")return youtubeProxy(request,env);if(u.pathname.startsWith("/media/")&&(request.method==="GET"||request.method==="HEAD")){let key;try{key=decodeURIComponent(u.pathname.slice(7));}catch{return new Response("Invalid key",{status:400});}return streamAudio(request,env,key);}return env.ASSETS.fetch(request);}};

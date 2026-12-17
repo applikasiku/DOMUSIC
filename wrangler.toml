@@ -1,6 +1,7 @@
 name = "domusic"
 main = "src/worker.js"
 compatibility_date = "2026-12-16"
+compatibility_flags = ["nodejs_compat"]
 
 [assets]
 directory = "./public"
@@ -9,3 +10,7 @@ binding = "ASSETS"
 [[r2_buckets]]
 binding = "DO_MUSIC_AUDIO"
 bucket_name = "do-music-audio"
+
+[[previews.r2_buckets]]
+binding = "DO_MUSIC_AUDIO"
+bucket_name = "do-music-audio-preview"
