@@ -195,7 +195,7 @@ async function hybridSearch(request,env){
  let lastResponse=null,lastParsed=null,lastReason="unknown";
  const start=Number(await env.API_USAGE_KV?.get("youtube:key-index")||"0")%keys.length;
  for(let attempt=0;attempt<keys.length;attempt++){
-  const index=(start+attempt)%keys.length,keyAlias="YOUTUBE_API_KEY_"+(index+1);
+  const index=(start+attempt)%keys.length,keyAlias="slot_"+(index+1);
   const target=new URL(upstream);target.searchParams.set("key",keys[index]);
   let response,parsed;
   try{response=await fetch(target,{headers:{accept:"application/json"},signal:AbortSignal.timeout(12000)});}
