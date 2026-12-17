@@ -1,0 +1,12 @@
+{
+  "name": "do-music-node-youtube-music",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "engines": { "node": ">=20" },
+  "scripts": { "start": "node server.js" },
+  "dependencies": {
+    "express": "4.21.2",
+    "node-youtube-music": "0.10.3"
+  }
+}
