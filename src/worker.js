@@ -113,7 +113,7 @@ async function ytmusicSearch(request,env){
 
 function youtubeKeys(env){
  const keys=[];
- if(env.YOUTUBE_API_KEYS){try{const v=JSON.parse(env.YOUTUBE_API_KEYS);if(Array.isArray(v))keys.push(...v.filter(x=>typeof x==="string"&&x.trim()).map(x=>x.trim()));}catch{keys.push(...String(env.YOUTUBE_API_KEYS).split(/[\\n,;]+/).map(x=>x.trim()).filter(Boolean));}}
+ if(env.YOUTUBE_API_KEYS){try{const v=JSON.parse(env.YOUTUBE_API_KEYS);if(Array.isArray(v))keys.push(...v.filter(x=>typeof x==="string"&&x.trim()).map(x=>x.trim()));}catch{keys.push(...String(env.YOUTUBE_API_KEYS).split(/[\r\n,;]+/).map(x=>x.trim()).filter(Boolean));}}
  for(let i=1;i<=10;i++){const v=env["YOUTUBE_API_KEY_"+i];if(v&& !keys.includes(v.trim()))keys.push(v.trim());}
  if(env.YOUTUBE_API_KEY&&!keys.includes(env.YOUTUBE_API_KEY.trim()))keys.push(env.YOUTUBE_API_KEY.trim());
  return keys;
@@ -154,7 +154,7 @@ function providerStatus(env,usage,usageToday){
  ],usageAvailable:!!env.API_USAGE_KV,keyUsage:usage.keys||{}};
 }
 async function externalCatalogSearch(provider,request,env){
- const isNode=provider==="node";const base=((isNode?env.NODE_YTMUSIC_API_URL:env.YTMUSIC_API_URL)||"").replace(/\\/$/,"");
+ const isNode=provider==="node";const base=((isNode?env.NODE_YTMUSIC_API_URL:env.YTMUSIC_API_URL)||"").replace(/\/$/,"");
  const token=isNode?env.NODE_YTMUSIC_API_TOKEN:env.YTMUSIC_API_TOKEN;
  if(!base||!token)return null;
  const incoming=new URL(request.url),q=(incoming.searchParams.get("q")||"").trim();
