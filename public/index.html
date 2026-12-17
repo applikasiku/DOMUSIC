@@ -387,13 +387,13 @@
                     return preFiltered.filter(it => {
                         const info = detailMap.get(it.id);
                         if (!info) return true;
-                        if (info.shortByText || info.secs <= 75) return false;
+                        if (info.shortByText || info.secs <= 180) return false;
                         it.duration = formatSecondsToDuration(info.secs);
                         return true;
                     });
                 }
             } catch (e) {}
-            return preFiltered.filter(it => !isShortVideoText(it.title, it.description) && !(parseIsoDurationToSeconds(it.duration) > 0 && parseIsoDurationToSeconds(it.duration) <= 75));
+            return preFiltered.filter(it => !isShortVideoText(it.title, it.description) && !(parseIsoDurationToSeconds(it.duration) > 0 && parseIsoDurationToSeconds(it.duration) <= 180));
         }
 
         // Native audio is the supported background-playback path for licensed R2 tracks.
@@ -1064,7 +1064,7 @@
                         let rank = 1;
                         data.items.forEach((item, idx) => {
                             const secs = parseIsoDurationToSeconds(item.contentDetails?.duration);
-                            if (secs <= 75 || isShortVideoText(item.snippet?.title, item.snippet?.description)) return;
+                            if (secs <= 180 || isShortVideoText(item.snippet?.title, item.snippet?.description)) return;
                             const viewNum = Number(item.statistics?.viewCount || 0);
                             const viewFormatted = viewNum >= 1000000
                                 ? `${(viewNum / 1000000).toFixed(1).replace('.', ',')} jt x ditonton`
