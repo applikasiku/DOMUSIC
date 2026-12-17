@@ -192,11 +192,78 @@ async function externalCatalogSearch(provider,request,env){
   return json({kind:"youtube#searchListResponse",items,pageInfo:{totalResults:items.length,resultsPerPage:items.length},source:provider});
  }catch(error){await recordApiUsage(env,provider,{ok:false,error:error.message});return null;}
 }
+const FEATURED_CHANNELS=[
+ {id:"UCX8fgYn9Lses2DqBqzhXAsw",name:"Channel Official 1"},
+ {id:"UCfHQmOQ1Ynej5GZsU83hOSA",name:"Channel Official 2"},
+ {handle:"@ShintagisulOfficial",name:"Shintagisul Official"}
+];
+function featuredKey(){return "featured:channels:v1";}
+async function loadFeaturedChannels(env){
+ const cacheKey=featuredKey();
+ if(env.API_USAGE_KV){const cached=await env.API_USAGE_KV.get(cacheKey,"json").catch(()=>null);if(cached?.items?.length)return {...cached,cached:true};}
+ const keys=youtubeKeys(env);if(!keys.length)return {items:[],cached:false,warning:"YouTube API key belum tersedia."};
+ let all=[];
+ for(const ch of FEATURED_CHANNELS){
+  try{
+   let channelId=ch.id;
+   if(!channelId){
+    let found=null;
+    for(const key of keys){
+     const u=new URL("https://www.googleapis.com/youtube/v3/channels");
+     u.searchParams.set("part","snippet,contentDetails");u.searchParams.set("forHandle",ch.handle);u.searchParams.set("key",key);
+     const r=await fetch(u);const d=await r.json();if(r.ok&&d.items?.[0]){found=d.items[0];break;}
+    }
+    if(!found)continue;channelId=found.id;
+   }
+   let channel=null,uploads=null;
+   for(const key of keys){
+    const u=new URL("https://www.googleapis.com/youtube/v3/channels");
+    u.searchParams.set("part","snippet,contentDetails");u.searchParams.set("id",channelId);u.searchParams.set("key",key);
+    const r=await fetch(u);const d=await r.json();if(r.ok&&d.items?.[0]){channel=d.items[0];uploads=channel.contentDetails?.relatedPlaylists?.uploads;break;}
+   }
+   if(!uploads)continue;
+   let page=null;
+   for(const key of keys){
+    const u=new URL("https://www.googleapis.com/youtube/v3/playlistItems");
+    u.searchParams.set("part","snippet,contentDetails");u.searchParams.set("playlistId",uploads);u.searchParams.set("maxResults","50");u.searchParams.set("key",key);
+    const r=await fetch(u);const d=await r.json();if(r.ok){page=d;break;}
+   }
+   if(!page)continue;
+   const channelName=channel.snippet?.title||ch.name;
+   for(const item of page.items||[]){
+    const s=item.snippet||{},videoId=s.resourceId?.videoId;
+    if(!videoId||s.title==="Deleted video"||s.title==="Private video")continue;
+    all.push({id:videoId,title:s.title,description:s.description||"",artist:channelName,channelTitle:channelName,channelId,channelHandle:ch.handle||"",cover:s.thumbnails?.high?.url||s.thumbnails?.medium?.url||"https://i.ytimg.com/vi/"+videoId+"/hqdefault.jpg",publishedAt:s.publishedAt||"",mood:"Channel Official",source:"featured-channel"});
+   }
+  }catch(_){}
+ }
+ const unique=[...new Map(all.map(x=>[x.id,x])).values()];
+ const result={items:unique,updatedAt:new Date().toISOString(),cached:false};
+ if(unique.length&&env.API_USAGE_KV)await env.API_USAGE_KV.put(cacheKey,JSON.stringify(result),{expirationTtl:60*60*24*30}).catch(()=>{});
+ return result;
+}
+async function featuredChannelResponse(env){
+ const data=await loadFeaturedChannels(env);
+ return json({kind:"youtube#featuredChannelList",items:data.items,source:data.cached?"featured-cache":"featured-channel",cached:!!data.cached,updatedAt:data.updatedAt||null,warning:data.warning||null});
+}
 async function hybridSearch(request,env){
  const yt=await youtubeProxy(request,env);
- if(yt.ok){const data=await yt.clone().json().catch(()=>null);if(data&&!data.error&&Array.isArray(data.items)){data.source="youtube";return json(data);}}
- for(const provider of ["node","ytmusic"]){const result=await externalCatalogSearch(provider,request,env);if(result)return result;}
- if(env.APIFY_TOKEN){const result=await apifySearch(request,env);if(result.ok){const data=await result.clone().json().catch(()=>null);if(data&&!data.error){return result;}}}
+ let data=yt.ok?await yt.clone().json().catch(()=>null):null;
+ if(!data||data.error||!Array.isArray(data.items)){
+  for(const provider of ["node","ytmusic"]){const result=await externalCatalogSearch(provider,request,env);if(result){data=await result.clone().json().catch(()=>null);if(data&&!data.error&&Array.isArray(data.items))break;}}
+ }
+ if(!data||data.error||!Array.isArray(data.items)){
+  if(env.APIFY_TOKEN){const result=await apifySearch(request,env);if(result.ok){data=await result.clone().json().catch(()=>null);}}
+ }
+ const featured=await loadFeaturedChannels(env);
+ if(data&&!data.error&&Array.isArray(data.items)){
+  const ids=new Set(data.items.map(x=>x.id?.videoId||x.id).filter(Boolean));
+  const extras=featured.items.filter(x=>!ids.has(x.id));
+  data.items=[...extras.map(x=>({kind:"youtube#searchResult",id:{kind:"youtube#video",videoId:x.id},snippet:{title:x.title,description:x.description,channelTitle:x.channelTitle,channelId:x.channelId,publishedAt:x.publishedAt,thumbnails:{high:{url:x.cover}}},featuredChannel:true}),...data.items];
+  data.source=yt.ok?"youtube+featured":"fallback+featured";
+  return json(data);
+ }
+ if(featured.items.length)return json({kind:"youtube#searchListResponse",items:featured.items.map(x=>({kind:"youtube#searchResult",id:{kind:"youtube#video",videoId:x.id},snippet:{title:x.title,description:x.description,channelTitle:x.channelTitle,channelId:x.channelId,publishedAt:x.publishedAt,thumbnails:{high:{url:x.cover}}},featuredChannel:true})),source:"featured-cache",cached:featured.cached});
  return yt;
 }
 async function youtubeProxy(request,env){
@@ -250,4 +317,4 @@ async function youtubeProxy(request,env){
  parsed.error.diagnostic={httpStatus:status,reason:lastReason,endpoint,keyCount:keys.length};
  return new Response(JSON.stringify(parsed),{status,headers:cors({"content-type":"application/json; charset=utf-8","cache-control":"no-store"})});
 }
-export default {async fetch(request,env){const u=new URL(request.url);if(request.method==="OPTIONS")return new Response(null,{status:204,headers:cors()});if(u.pathname==="/api/health")return json({ok:true,app:"DO Music PRO",r2Configured:!!env.DO_MUSIC_AUDIO,youtubeConfigured:youtubeKeys(env).length>0,youtubeKeyCount:youtubeKeys(env).length,apifyConfigured:!!env.APIFY_TOKEN,nodeYoutubeMusicConfigured:!!(env.NODE_YTMUSIC_API_URL&&env.NODE_YTMUSIC_API_TOKEN),ytmusicConfigured:!!(env.YTMUSIC_API_URL&&env.YTMUSIC_API_TOKEN)});if(u.pathname==="/api/providers/status"&&request.method==="GET"){if(!(await isAdminRequest(request,env)))return json({error:{message:"Administrator authentication required."}},401);const [usage,today]=await Promise.all([apiUsage(env),apiUsageToday(env)]);return json(providerStatus(env,usage,today));}if(u.pathname==="/api/tracks"&&(request.method==="GET"||request.method==="HEAD"))return listTracks(env,request);if(u.pathname==="/api/apify/search"&&request.method==="GET")return apifySearch(request,env);if(u.pathname==="/api/youtube/search"&&request.method==="GET")return hybridSearch(request,env);if(u.pathname.startsWith("/api/youtube/")&&request.method==="GET")return youtubeProxy(request,env);if(u.pathname.startsWith("/media/")&&(request.method==="GET"||request.method==="HEAD")){let key;try{key=decodeURIComponent(u.pathname.slice(7));}catch{return new Response("Invalid key",{status:400});}return streamAudio(request,env,key);}return env.ASSETS.fetch(request);}};
+export default {async fetch(request,env){const u=new URL(request.url);if(request.method==="OPTIONS")return new Response(null,{status:204,headers:cors()});if(u.pathname==="/api/health")return json({ok:true,app:"DO Music PRO",r2Configured:!!env.DO_MUSIC_AUDIO,youtubeConfigured:youtubeKeys(env).length>0,youtubeKeyCount:youtubeKeys(env).length,apifyConfigured:!!env.APIFY_TOKEN,nodeYoutubeMusicConfigured:!!(env.NODE_YTMUSIC_API_URL&&env.NODE_YTMUSIC_API_TOKEN),ytmusicConfigured:!!(env.YTMUSIC_API_URL&&env.YTMUSIC_API_TOKEN)});if(u.pathname==="/api/providers/status"&&request.method==="GET"){if(!(await isAdminRequest(request,env)))return json({error:{message:"Administrator authentication required."}},401);const [usage,today]=await Promise.all([apiUsage(env),apiUsageToday(env)]);return json(providerStatus(env,usage,today));}if(u.pathname==="/api/tracks"&&(request.method==="GET"||request.method==="HEAD"))return listTracks(env,request);if(u.pathname==="/api/apify/search"&&request.method==="GET")return apifySearch(request,env);if(u.pathname==="/api/youtube/search"&&request.method==="GET")return hybridSearch(request,env);if(u.pathname==="/api/channels/featured"&&request.method==="GET")return featuredChannelResponse(env);if(u.pathname.startsWith("/api/youtube/")&&request.method==="GET")return youtubeProxy(request,env);if(u.pathname.startsWith("/media/")&&(request.method==="GET"||request.method==="HEAD")){let key;try{key=decodeURIComponent(u.pathname.slice(7));}catch{return new Response("Invalid key",{status:400});}return streamAudio(request,env,key);}return env.ASSETS.fetch(request);}};
