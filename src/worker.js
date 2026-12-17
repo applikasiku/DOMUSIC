@@ -111,6 +111,22 @@ async function ytmusicSearch(request,env){
 }
 
 
+async function isAdminRequest(request,env){
+ const auth=request.headers.get("authorization")||"";
+ const token=auth.startsWith("Bearer ")?auth.slice(7):"";
+ const base=env.SUPABASE_URL||"https://quitfmowoeohlhhajbwx.supabase.co";
+ const anon=env.SUPABASE_ANON_KEY||"";
+ if(!token||!anon)return false;
+ try{
+  const userRes=await fetch(base+"/auth/v1/user",{headers:{apikey:anon,authorization:"Bearer "+token}});
+  if(!userRes.ok)return false;
+  const user=await userRes.json();if(!user?.id)return false;
+  const url=new URL(base+"/rest/v1/user_roles");url.searchParams.set("select","role");url.searchParams.set("user_id","eq."+user.id);
+  const roleRes=await fetch(url,{headers:{apikey:anon,authorization:"Bearer "+token}});
+  if(!roleRes.ok)return false;
+  const rows=await roleRes.json();return Array.isArray(rows)&&rows.some(row=>row.role==="admin");
+ }catch{return false;}
+}
 function youtubeKeys(env){
  const keys=[];
  if(env.YOUTUBE_API_KEYS){try{const v=JSON.parse(env.YOUTUBE_API_KEYS);if(Array.isArray(v))keys.push(...v.filter(x=>typeof x==="string"&&x.trim()).map(x=>x.trim()));}catch{keys.push(...String(env.YOUTUBE_API_KEYS).split(/[\r\n,;]+/).map(x=>x.trim()).filter(Boolean));}}
@@ -234,4 +250,4 @@ async function hybridSearch(request,env){
  parsed.error.diagnostic={httpStatus:status,reason:lastReason,endpoint,keyCount:keys.length};
  return new Response(JSON.stringify(parsed),{status,headers:cors({"content-type":"application/json; charset=utf-8","cache-control":"no-store"})});
 }
-export default {async fetch(request,env){const u=new URL(request.url);if(request.method==="OPTIONS")return new Response(null,{status:204,headers:cors()});if(u.pathname==="/api/health")return json({ok:true,app:"DO Music PRO",r2Configured:!!env.DO_MUSIC_AUDIO,youtubeConfigured:youtubeKeys(env).length>0,youtubeKeyCount:youtubeKeys(env).length,apifyConfigured:!!env.APIFY_TOKEN,nodeYoutubeMusicConfigured:!!(env.NODE_YTMUSIC_API_URL&&env.NODE_YTMUSIC_API_TOKEN),ytmusicConfigured:!!(env.YTMUSIC_API_URL&&env.YTMUSIC_API_TOKEN)});if(u.pathname==="/api/providers/status"&&request.method==="GET"){const [usage,today]=await Promise.all([apiUsage(env),apiUsageToday(env)]);return json(providerStatus(env,usage,today));}if(u.pathname==="/api/tracks"&&(request.method==="GET"||request.method==="HEAD"))return listTracks(env,request);if(u.pathname==="/api/apify/search"&&request.method==="GET")return apifySearch(request,env);if(u.pathname==="/api/youtube/search"&&request.method==="GET")return hybridSearch(request,env);if(u.pathname.startsWith("/api/youtube/")&&request.method==="GET")return youtubeProxy(request,env);if(u.pathname.startsWith("/media/")&&(request.method==="GET"||request.method==="HEAD")){let key;try{key=decodeURIComponent(u.pathname.slice(7));}catch{return new Response("Invalid key",{status:400});}return streamAudio(request,env,key);}return env.ASSETS.fetch(request);}};
+export default {async fetch(request,env){const u=new URL(request.url);if(request.method==="OPTIONS")return new Response(null,{status:204,headers:cors()});if(u.pathname==="/api/health")return json({ok:true,app:"DO Music PRO",r2Configured:!!env.DO_MUSIC_AUDIO,youtubeConfigured:youtubeKeys(env).length>0,youtubeKeyCount:youtubeKeys(env).length,apifyConfigured:!!env.APIFY_TOKEN,nodeYoutubeMusicConfigured:!!(env.NODE_YTMUSIC_API_URL&&env.NODE_YTMUSIC_API_TOKEN),ytmusicConfigured:!!(env.YTMUSIC_API_URL&&env.YTMUSIC_API_TOKEN)});if(u.pathname==="/api/providers/status"&&request.method==="GET"){if(!(await isAdminRequest(request,env)))return json({error:{message:"Administrator authentication required."}},401);const [usage,today]=await Promise.all([apiUsage(env),apiUsageToday(env)]);return json(providerStatus(env,usage,today));}if(u.pathname==="/api/tracks"&&(request.method==="GET"||request.method==="HEAD"))return listTracks(env,request);if(u.pathname==="/api/apify/search"&&request.method==="GET")return apifySearch(request,env);if(u.pathname==="/api/youtube/search"&&request.method==="GET")return hybridSearch(request,env);if(u.pathname.startsWith("/api/youtube/")&&request.method==="GET")return youtubeProxy(request,env);if(u.pathname.startsWith("/media/")&&(request.method==="GET"||request.method==="HEAD")){let key;try{key=decodeURIComponent(u.pathname.slice(7));}catch{return new Response("Invalid key",{status:400});}return streamAudio(request,env,key);}return env.ASSETS.fetch(request);}};
