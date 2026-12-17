@@ -118,7 +118,7 @@ function youtubeKeys(env){
  if(env.YOUTUBE_API_KEY&&!keys.includes(env.YOUTUBE_API_KEY.trim()))keys.push(env.YOUTUBE_API_KEY.trim());
  return keys;
 }
-function monthKey(){return new Date().toISOString().slice(0,7);}
+function monthKey(){return new Date().toISOString().slice(0,7);}\nfunction quotaDayKey(){const p=Object.fromEntries(new Intl.DateTimeFormat("en-CA",{timeZone:"America/Los_Angeles",year:"numeric",month:"2-digit",day:"2-digit"}).formatToParts(new Date()).map(x=>[x.type,x.value]));return p.year+"-"+p.month+"-"+p.day;}
 async function recordApiUsage(env,provider,{units=0,ok=true,keyAlias=null,error=null,method=null}={}){
  if(!env.API_USAGE_KV)return;
  try{
@@ -127,7 +127,7 @@ async function recordApiUsage(env,provider,{units=0,ok=true,keyAlias=null,error=
   p.calls++;if(ok)p.success++;else p.errors++;p.estimatedUnits+=units;if(method==="search")p.searchCalls=(p.searchCalls||0)+1;current.providers[provider]=p;
   if(keyAlias){const k=current.keys[keyAlias]||{calls:0,quotaErrors:0,estimatedUnits:0};k.calls++;k.estimatedUnits+=units;if(!ok)k.quotaErrors++;current.keys[keyAlias]=k;}
   await env.API_USAGE_KV.put(key,JSON.stringify(current),{expirationTtl:60*60*24*100});
-  const day="usage:day:"+new Date().toISOString().slice(0,10);
+  const day="usage:day:"+quotaDayKey();
   const daily=await env.API_USAGE_KV.get(day,"json")||{day:day.slice(11),providers:{}};
   const dp=daily.providers[provider]||{calls:0,success:0,errors:0,estimatedUnits:0};
   dp.calls++;if(ok)dp.success++;else dp.errors++;dp.estimatedUnits+=units;if(method==="search")dp.searchCalls=(dp.searchCalls||0)+1;daily.providers[provider]=dp;
@@ -136,7 +136,7 @@ async function recordApiUsage(env,provider,{units=0,ok=true,keyAlias=null,error=
 }
 async function apiUsageToday(env){
  if(!env.API_USAGE_KV)return {providers:{}};
- try{return await env.API_USAGE_KV.get("usage:day:"+new Date().toISOString().slice(0,10),"json")||{providers:{}};}catch{return {providers:{}};}
+ try{return await env.API_USAGE_KV.get("usage:day:"+quotaDayKey(),"json")||{providers:{}};}catch{return {providers:{}};}
 }
 function youtubeUnitCost(endpoint){return 1;}
 async function apiUsage(env){
