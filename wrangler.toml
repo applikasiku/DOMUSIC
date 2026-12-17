@@ -1,6 +1,6 @@
 name = "domusic"
 main = "src/worker.js"
-compatibility_date = "2026-12-16"
+compatibility_date = "2026-12-16"\ncompatibility_flags = ["nodejs_compat"]
 
 [assets]
 directory = "./public"
@@ -9,3 +9,4 @@ binding = "ASSETS"
 [[r2_buckets]]
 binding = "DO_MUSIC_AUDIO"
 bucket_name = "do-music-audio"
+\n[[kv_namespaces]]\nbinding = "API_USAGE_KV"\nid = "5dd37c941501401ea189514732e20af0"\n
