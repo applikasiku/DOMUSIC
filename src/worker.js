@@ -199,7 +199,7 @@ async function hybridSearch(request,env){
  if(env.APIFY_TOKEN){const result=await apifySearch(request,env);if(result.ok){const data=await result.clone().json().catch(()=>null);if(data&&!data.error){return result;}}}
  return yt;
 }
-\nasync function youtubeProxy(request,env){
+async function youtubeProxy(request,env){
  const keys=youtubeKeys(env);
  if(!keys.length)return json({error:{message:"Belum ada YouTube Data API key. Atur YOUTUBE_API_KEY_1, YOUTUBE_API_KEY_2, dan seterusnya di Cloudflare Worker Secrets."}},503);
  const incoming=new URL(request.url);
