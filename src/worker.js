@@ -288,7 +288,7 @@ async function hybridSearch(request,env){
   const extras=featured.items.filter(x=>!ids.has(x.id));
   data.items=[...extras.map(x=>({kind:"youtube#searchResult",id:{kind:"youtube#video",videoId:x.id},snippet:{title:x.title,description:x.description,channelTitle:x.channelTitle,channelId:x.channelId,publishedAt:x.publishedAt,thumbnails:{high:{url:x.cover}}},featuredChannel:true})),...data.items];
   data.source=usedProvider+"+featured";
-  const ttl=Math.max(0,Math.min(3600,Number(settings.cacheSeconds)||45));
+  const ttl=settings.cacheSeconds===0?0:Math.max(0,Math.min(3600,Number(settings.cacheSeconds)||45));
   return new Response(JSON.stringify(data),{status:200,headers:{"content-type":"application/json; charset=utf-8","cache-control":ttl?"public, max-age="+ttl:"no-store"}});
  }
  if(featured.items.length)return json({kind:"youtube#searchListResponse",items:featured.items.map(x=>({kind:"youtube#searchResult",id:{kind:"youtube#video",videoId:x.id},snippet:{title:x.title,description:x.description,channelTitle:x.channelTitle,channelId:x.channelId,publishedAt:x.publishedAt,thumbnails:{high:{url:x.cover}}},featuredChannel:true})),source:"featured-cache",cached:featured.cached});
