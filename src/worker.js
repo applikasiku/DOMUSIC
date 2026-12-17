@@ -311,7 +311,6 @@ async function youtubeProxy(request,env){
   if(!q)return json({error:{message:"Parameter q wajib diisi."}},400);
   if(q.length>120)return json({error:{message:"Kata kunci maksimal 120 karakter."}},400);
   upstream.searchParams.set("type","video");
-  upstream.searchParams.set("videoDuration","medium"); // Exclude YouTube short-duration results (under 4 minutes).
   upstream.searchParams.set("maxResults",String(Math.min(25,Math.max(1,Number(upstream.searchParams.get("maxResults")||20)||20))));
   if(!upstream.searchParams.has("part"))upstream.searchParams.set("part","snippet");
  }
