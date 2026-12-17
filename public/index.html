@@ -1542,10 +1542,12 @@
             if (!container) return;
 
             if (currentView === 'home') {
-                const picks = songsDB.slice(0, 8);
-                const trending = songsDB.filter(song => song.isTrending).slice(0, 12);
-                const featured = trending.length ? trending : songsDB.slice(0, 12);
-                const fresh = officialArtistSongs.length ? officialArtistSongs.slice(0, 12) : songsDB.slice(8, 20);
+                const catalogSettings = window.DO_MUSIC_PUBLIC_SETTINGS?.catalog || {};
+                const pageSize = Math.min(48, Math.max(8, Number(catalogSettings.pageSize) || 24));
+                const picks = songsDB.slice(0, Math.min(8, pageSize));
+                const trending = songsDB.filter(song => song.isTrending).slice(0, pageSize);
+                const featured = trending.length ? trending : songsDB.slice(0, pageSize);
+                const fresh = officialArtistSongs.length ? officialArtistSongs.slice(0, pageSize) : songsDB.slice(8, 8 + pageSize);
                 const channels = [...PRIORITY_CHANNELS.slice(0, 4), ...OFFICIAL_INDONESIAN_ARTIST_CHANNELS.slice(0, 8)];
                 const row = (title, subtitle, items, moreAction = '') => `
                     <section class="ytm-section">
@@ -1567,14 +1569,14 @@
                 container.innerHTML = `
                     <section class="px-4 pt-5 pb-5">
                         <div class="flex items-center justify-between gap-3 mb-5">
-                            <div><p class="text-xs font-bold uppercase tracking-[.18em] text-red-400">DO Music PRO</p><h1 class="text-2xl sm:text-3xl font-black tracking-tight mt-1">Musik untuk setiap momen.</h1><p class="text-sm text-zinc-400 mt-1">Temukan lagu dan video musik dari YouTube.</p></div>
+                            <div><p data-app-name class="text-xs font-bold uppercase tracking-[.18em] text-red-400">DO Music PRO</p><h1 class="text-2xl sm:text-3xl font-black tracking-tight mt-1">Musik untuk setiap momen.</h1><p data-app-tagline class="text-sm text-zinc-400 mt-1">Temukan lagu dan video musik dari YouTube.</p></div>
                             <button onclick="syncRealtimeIndonesianMusic(true)" title="Segarkan rekomendasi" class="w-11 h-11 rounded-full bg-white/10 hover:bg-white/15 flex items-center justify-center text-white text-lg">↻</button>
                         </div>
                         <button onclick="switchView('explore')" class="w-full flex items-center gap-3 rounded-full bg-[#242424] hover:bg-[#303030] px-5 py-3.5 text-left text-sm text-zinc-300 transition">
                             <svg class="w-5 h-5 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="7"/><path d="m20 20-4-4"/></svg>
                             Cari lagu, artis, album, atau video musik
                         </button>
-                        <div class="flex gap-2 overflow-x-auto no-scrollbar mt-4">
+                        <div class="do-mood-chips flex gap-2 overflow-x-auto no-scrollbar mt-4">
                             ${['Semua','Trending','Pop Indo','Dangdut Koplo','Rock & Indie','Ska & Reggae'].map(m => `<button onclick="selectMood('${m}')" class="shrink-0 px-4 py-2 rounded-full text-xs font-bold ${activeMood===m?'bg-white text-black':'bg-[#242424] text-white hover:bg-[#343434]'}">${m}</button>`).join('')}
                         </div>
                     </section>
@@ -1725,6 +1727,7 @@
             }
         }
 
+        window.addEventListener('do-music-settings-ready', () => { try { renderView(); } catch (e) { console.warn('Settings refresh:', e.message); } });
         // Inisialisasi Aplikasi
         window.addEventListener('DOMContentLoaded', () => {
             const bannerLogo = document.getElementById('banner-brand-logo');
@@ -1942,8 +1945,10 @@
 
     <style id="DO_MUSIC_PUBLIC_SETTINGS_STYLES">
       :root { --do-accent: #22d3ee; --do-primary: #7c3aed; }
-      body[data-do-layout="compact"] .ytm-tile { min-width: 0 !important; }
+      body[data-do-layout="compact"] .ytm-tile { min-width: 0 !important; width: 8rem !important; flex-basis: 8rem !important; }
       body[data-do-theme="system"] { color-scheme: dark; }
+      body[data-do-mood="false"] .do-mood-chips { display: none !important; }
+      body[data-do-visualizer="false"] .eq-bar { animation: none !important; opacity: .25; }
     </style>
     <script id="DO_MUSIC_PUBLIC_SETTINGS_V1">
     (() => {
@@ -1967,6 +1972,9 @@
           document.documentElement.style.setProperty("--do-primary", primary);
           document.body.dataset.doTheme = app.default_theme || "dark";
           document.body.dataset.doLayout = app.layout || "grid";
+          document.body.dataset.doMood = app.mood === false ? "false" : "true";
+          document.body.dataset.doVisualizer = app.visualizer === false ? "false" : "true";
+          document.body.dataset.doRecommendations = app.recommendations === false ? "false" : "true";
           document.body.dataset.doAdsEnabled = ads.enabled === true ? "true" : "false";
           if (app.name) document.title = app.name + " — YouTube Music";
           document.querySelectorAll('meta[name="theme-color"]').forEach(meta => meta.setAttribute("content", accent));
