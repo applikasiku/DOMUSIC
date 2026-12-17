@@ -1,5 +1,6 @@
 import os
-from fastapi import FastAPI, HTTPException, Query
+import secrets
+from fastapi import FastAPI, Header, HTTPException, Query
 from fastapi.middleware.cors import CORSMiddleware
 from ytmusicapi import YTMusic
 
@@ -20,7 +21,11 @@ def health():
 
 
 @app.get("/search")
-def search_music(q: str = Query(min_length=1, max_length=120), limit: int = Query(default=20, ge=1, le=25)):
+def search_music(q: str = Query(min_length=1, max_length=120), limit: int = Query(default=20, ge=1, le=25), authorization: str | None = Header(default=None)):
+    expected = os.getenv("SERVICE_API_TOKEN", "")
+    supplied = (authorization or "").removeprefix("Bearer ").strip()
+    if not expected or not secrets.compare_digest(supplied, expected):
+        raise HTTPException(status_code=401, detail="Unauthorized")
     query = q.strip()
     if not query:
         raise HTTPException(status_code=400, detail="Parameter q wajib diisi.")
