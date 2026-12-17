@@ -1,0 +1,14 @@
+services:
+  - type: web
+    name: do-music-ytmusic-search
+    runtime: docker
+    plan: free
+    rootDir: ytmusic-service
+    dockerfilePath: ./Dockerfile
+    dockerContext: .
+    healthCheckPath: /health
+    envVars:
+      - key: PORT
+        value: "10000"
+      - key: SERVICE_API_TOKEN
+        sync: false
