@@ -187,7 +187,7 @@ async function externalCatalogSearch(provider,request,env){
    if(!id||typeof id!=="string")return null;
    const thumb=v.snippet?.thumbnails?.high?.url||v.thumbnailUrl||v.thumbnail||"https://i.ytimg.com/vi/"+id+"/hqdefault.jpg";
    return {id:{kind:"youtube#video",videoId:id},snippet:{title:v.snippet?.title||v.title||"Video YouTube",description:v.snippet?.description||v.description||"",channelTitle:v.snippet?.channelTitle||v.artist||v.artists?.map(a=>a.name||a).join(", ")||"YouTube Music",thumbnails:{high:{url:thumb},medium:{url:thumb},default:{url:thumb}}},contentDetails:{duration:durationToIso(v.contentDetails?.duration||v.duration)},source:provider};
-  }).filter(Boolean);
+  }).filter(Boolean).filter(item=>!/#shorts?\b|\/shorts\//i.test((item.snippet?.title||"")+" "+(item.snippet?.description||"")));
   await recordApiUsage(env,provider,{ok:true});
   return json({kind:"youtube#searchListResponse",items,pageInfo:{totalResults:items.length,resultsPerPage:items.length},source:provider});
  }catch(error){await recordApiUsage(env,provider,{ok:false,error:error.message});return null;}
@@ -232,7 +232,7 @@ async function loadFeaturedChannels(env){
    const channelName=channel.snippet?.title||ch.name;
    for(const item of page.items||[]){
     const s=item.snippet||{},videoId=s.resourceId?.videoId;
-    if(!videoId||s.title==="Deleted video"||s.title==="Private video")continue;
+    if(!videoId||s.title==="Deleted video"||s.title==="Private video"||/#shorts?\b|\/shorts\//i.test((s.title||"")+" "+(s.description||"")))continue;
     all.push({id:videoId,title:s.title,description:s.description||"",artist:channelName,channelTitle:channelName,channelId,channelHandle:ch.handle||"",cover:s.thumbnails?.high?.url||s.thumbnails?.medium?.url||"https://i.ytimg.com/vi/"+videoId+"/hqdefault.jpg",publishedAt:s.publishedAt||"",mood:"Channel Official",source:"featured-channel"});
    }
   }catch(_){}
@@ -311,6 +311,7 @@ async function youtubeProxy(request,env){
   if(!q)return json({error:{message:"Parameter q wajib diisi."}},400);
   if(q.length>120)return json({error:{message:"Kata kunci maksimal 120 karakter."}},400);
   upstream.searchParams.set("type","video");
+  upstream.searchParams.set("videoDuration","medium"); // Exclude YouTube short-duration results (under 4 minutes).
   upstream.searchParams.set("maxResults",String(Math.min(25,Math.max(1,Number(upstream.searchParams.get("maxResults")||20)||20))));
   if(!upstream.searchParams.has("part"))upstream.searchParams.set("part","snippet");
  }
