@@ -125,7 +125,16 @@ async function recordApiUsage(env,provider,{units=0,ok=true,keyAlias=null,error=
   p.calls++;if(ok)p.success++;else p.errors++;p.estimatedUnits+=units;current.providers[provider]=p;
   if(keyAlias){const k=current.keys[keyAlias]||{calls:0,quotaErrors:0,estimatedUnits:0};k.calls++;k.estimatedUnits+=units;if(!ok)k.quotaErrors++;current.keys[keyAlias]=k;}
   await env.API_USAGE_KV.put(key,JSON.stringify(current),{expirationTtl:60*60*24*100});
+  const day="usage:day:"+new Date().toISOString().slice(0,10);
+  const daily=await env.API_USAGE_KV.get(day,"json")||{day:day.slice(11),providers:{}};
+  const dp=daily.providers[provider]||{calls:0,success:0,errors:0,estimatedUnits:0};
+  dp.calls++;if(ok)dp.success++;else dp.errors++;dp.estimatedUnits+=units;daily.providers[provider]=dp;
+  await env.API_USAGE_KV.put(day,JSON.stringify(daily),{expirationTtl:60*60*24*45});
  }catch(_){}
+}
+async function apiUsageToday(env){
+ if(!env.API_USAGE_KV)return {providers:{}};
+ try{return await env.API_USAGE_KV.get("usage:day:"+new Date().toISOString().slice(0,10),"json")||{providers:{}};}catch{return {providers:{}};}
 }
 function youtubeUnitCost(endpoint){return endpoint==="search"?100:1;}
 async function apiUsage(env){
@@ -133,10 +142,10 @@ async function apiUsage(env){
  try{return await env.API_USAGE_KV.get("usage:"+monthKey(),"json")||{available:true,month:monthKey(),providers:{},keys:{}};}
  catch{return {available:false,month:monthKey(),providers:{},keys:{}};}
 }
-function providerStatus(env,usage){
+function providerStatus(env,usage,usageToday){
  const keys=youtubeKeys(env);
  return {ok:true,month:monthKey(),providers:[
-  {id:"youtube",name:"YouTube Data API v3",configured:keys.length>0,keyCount:keys.length,mode:"official_api",estimatedUnits:usage.providers?.youtube?.estimatedUnits||0,calls:usage.providers?.youtube?.calls||0,success:usage.providers?.youtube?.success||0,errors:usage.providers?.youtube?.errors||0},
+  {id:"youtube",name:"YouTube Data API v3",configured:keys.length>0,keyCount:keys.length,mode:"official_api",estimatedUnits:usage.providers?.youtube?.estimatedUnits||0,dailyEstimatedUnits:usageToday.providers?.youtube?.estimatedUnits||0,calls:usage.providers?.youtube?.calls||0,success:usage.providers?.youtube?.success||0,errors:usage.providers?.youtube?.errors||0},
   {id:"apify",name:"Apify YouTube Search",configured:!!env.APIFY_TOKEN,mode:"actor",calls:usage.providers?.apify?.calls||0,success:usage.providers?.apify?.success||0,errors:usage.providers?.apify?.errors||0},
   {id:"node",name:"node-youtube-music",configured:!!(env.NODE_YTMUSIC_API_URL&&env.NODE_YTMUSIC_API_TOKEN),mode:"external_node_service",calls:usage.providers?.node?.calls||0,success:usage.providers?.node?.success||0,errors:usage.providers?.node?.errors||0},
   {id:"ytmusic",name:"ytmusicapi",configured:!!(env.YTMUSIC_API_URL&&env.YTMUSIC_API_TOKEN),mode:"external_python_service",calls:usage.providers?.ytmusic?.calls||0,success:usage.providers?.ytmusic?.success||0,errors:usage.providers?.ytmusic?.errors||0}
@@ -222,4 +231,4 @@ async function hybridSearch(request,env){
  parsed.error.diagnostic={httpStatus:status,reason:lastReason,endpoint,keyCount:keys.length};
  return new Response(JSON.stringify(parsed),{status,headers:cors({"content-type":"application/json; charset=utf-8","cache-control":"no-store"})});
 }
-export default {async fetch(request,env){const u=new URL(request.url);if(request.method==="OPTIONS")return new Response(null,{status:204,headers:cors()});if(u.pathname==="/api/health")return json({ok:true,app:"DO Music PRO",r2Configured:!!env.DO_MUSIC_AUDIO,youtubeConfigured:youtubeKeys(env).length>0,youtubeKeyCount:youtubeKeys(env).length,apifyConfigured:!!env.APIFY_TOKEN,nodeYoutubeMusicConfigured:!!(env.NODE_YTMUSIC_API_URL&&env.NODE_YTMUSIC_API_TOKEN),ytmusicConfigured:!!(env.YTMUSIC_API_URL&&env.YTMUSIC_API_TOKEN)});if(u.pathname==="/api/providers/status"&&request.method==="GET"){const usage=await apiUsage(env);return json(providerStatus(env,usage));}if(u.pathname==="/api/tracks"&&(request.method==="GET"||request.method==="HEAD"))return listTracks(env,request);if(u.pathname==="/api/apify/search"&&request.method==="GET")return apifySearch(request,env);if(u.pathname==="/api/youtube/search"&&request.method==="GET")return hybridSearch(request,env);if(u.pathname.startsWith("/api/youtube/")&&request.method==="GET")return youtubeProxy(request,env);if(u.pathname.startsWith("/media/")&&(request.method==="GET"||request.method==="HEAD")){let key;try{key=decodeURIComponent(u.pathname.slice(7));}catch{return new Response("Invalid key",{status:400});}return streamAudio(request,env,key);}return env.ASSETS.fetch(request);}};
+export default {async fetch(request,env){const u=new URL(request.url);if(request.method==="OPTIONS")return new Response(null,{status:204,headers:cors()});if(u.pathname==="/api/health")return json({ok:true,app:"DO Music PRO",r2Configured:!!env.DO_MUSIC_AUDIO,youtubeConfigured:youtubeKeys(env).length>0,youtubeKeyCount:youtubeKeys(env).length,apifyConfigured:!!env.APIFY_TOKEN,nodeYoutubeMusicConfigured:!!(env.NODE_YTMUSIC_API_URL&&env.NODE_YTMUSIC_API_TOKEN),ytmusicConfigured:!!(env.YTMUSIC_API_URL&&env.YTMUSIC_API_TOKEN)});if(u.pathname==="/api/providers/status"&&request.method==="GET"){const [usage,today]=await Promise.all([apiUsage(env),apiUsageToday(env)]);return json(providerStatus(env,usage,today));}if(u.pathname==="/api/tracks"&&(request.method==="GET"||request.method==="HEAD"))return listTracks(env,request);if(u.pathname==="/api/apify/search"&&request.method==="GET")return apifySearch(request,env);if(u.pathname==="/api/youtube/search"&&request.method==="GET")return hybridSearch(request,env);if(u.pathname.startsWith("/api/youtube/")&&request.method==="GET")return youtubeProxy(request,env);if(u.pathname.startsWith("/media/")&&(request.method==="GET"||request.method==="HEAD")){let key;try{key=decodeURIComponent(u.pathname.slice(7));}catch{return new Response("Invalid key",{status:400});}return streamAudio(request,env,key);}return env.ASSETS.fetch(request);}};
