@@ -1918,5 +1918,48 @@
     })();
     </script>
 
+
+    <style id="DO_MUSIC_PUBLIC_SETTINGS_STYLES">
+      :root { --do-accent: #22d3ee; --do-primary: #7c3aed; }
+      body[data-do-layout="compact"] .ytm-tile { min-width: 0 !important; }
+      body[data-do-theme="system"] { color-scheme: dark; }
+    </style>
+    <script id="DO_MUSIC_PUBLIC_SETTINGS_V1">
+    (() => {
+      const URL = "https://quitfmowoeohlhhajbwx.supabase.co";
+      const KEY = "sb_publishable_AQ6CN5TJG01RVrXtIHXTWg_IWWAXbQN";
+      window.DO_MUSIC_PUBLIC_SETTINGS = {};
+      window.addEventListener("DOMContentLoaded", async () => {
+        try {
+          const api = window.supabase.createClient(URL, KEY, { auth: { persistSession: false, autoRefreshToken: false } });
+          const { data, error } = await api.from("site_settings")
+            .select("setting_key,setting_value")
+            .eq("is_public", true)
+            .in("setting_key", ["app","branding","catalog","ads","playback"]);
+          if (error) throw error;
+          const settings = Object.fromEntries((data || []).map(row => [row.setting_key, row.setting_value || {}]));
+          window.DO_MUSIC_PUBLIC_SETTINGS = settings;
+          const app = settings.app || {}, branding = settings.branding || {}, ads = settings.ads || {};
+          const accent = /^#[0-9a-f]{6}$/i.test(branding.accent_color || "") ? branding.accent_color : "#22d3ee";
+          const primary = /^#[0-9a-f]{6}$/i.test(branding.primary_color || "") ? branding.primary_color : "#7c3aed";
+          document.documentElement.style.setProperty("--do-accent", accent);
+          document.documentElement.style.setProperty("--do-primary", primary);
+          document.body.dataset.doTheme = app.default_theme || "dark";
+          document.body.dataset.doLayout = app.layout || "grid";
+          document.body.dataset.doAdsEnabled = ads.enabled === true ? "true" : "false";
+          if (app.name) document.title = app.name + " — YouTube Music";
+          document.querySelectorAll('meta[name="theme-color"]').forEach(meta => meta.setAttribute("content", accent));
+          document.getElementsByClassName("text-[#ff0033]").length &&
+            Array.from(document.getElementsByClassName("text-[#ff0033]")).forEach(el => el.style.color = accent);
+          Array.from(document.getElementsByClassName("bg-[#ff0033]")).forEach(el => el.style.backgroundColor = accent);
+          document.querySelectorAll("[data-app-name]").forEach(el => el.textContent = app.name || "DO Music PRO");
+          document.querySelectorAll("[data-app-tagline]").forEach(el => el.textContent = app.tagline || "Your music, your vibe");
+          window.dispatchEvent(new CustomEvent("do-music-settings-ready", { detail: settings }));
+        } catch (error) {
+          console.warn("DO Music public settings:", error.message);
+        }
+      });
+    })();
+    </script>
 </body>
 </html>
