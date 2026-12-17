@@ -119,18 +119,18 @@ function youtubeKeys(env){
  return keys;
 }
 function monthKey(){return new Date().toISOString().slice(0,7);}
-async function recordApiUsage(env,provider,{units=0,ok=true,keyAlias=null,error=null}={}){
+async function recordApiUsage(env,provider,{units=0,ok=true,keyAlias=null,error=null,method=null}={}){
  if(!env.API_USAGE_KV)return;
  try{
   const key="usage:"+monthKey();const current=await env.API_USAGE_KV.get(key,"json")||{month:monthKey(),providers:{},keys:{}};
   const p=current.providers[provider]||{calls:0,success:0,errors:0,estimatedUnits:0};
-  p.calls++;if(ok)p.success++;else p.errors++;p.estimatedUnits+=units;current.providers[provider]=p;
+  p.calls++;if(ok)p.success++;else p.errors++;p.estimatedUnits+=units;if(method==="search")p.searchCalls=(p.searchCalls||0)+1;current.providers[provider]=p;
   if(keyAlias){const k=current.keys[keyAlias]||{calls:0,quotaErrors:0,estimatedUnits:0};k.calls++;k.estimatedUnits+=units;if(!ok)k.quotaErrors++;current.keys[keyAlias]=k;}
   await env.API_USAGE_KV.put(key,JSON.stringify(current),{expirationTtl:60*60*24*100});
   const day="usage:day:"+new Date().toISOString().slice(0,10);
   const daily=await env.API_USAGE_KV.get(day,"json")||{day:day.slice(11),providers:{}};
   const dp=daily.providers[provider]||{calls:0,success:0,errors:0,estimatedUnits:0};
-  dp.calls++;if(ok)dp.success++;else dp.errors++;dp.estimatedUnits+=units;daily.providers[provider]=dp;
+  dp.calls++;if(ok)dp.success++;else dp.errors++;dp.estimatedUnits+=units;if(method==="search")dp.searchCalls=(dp.searchCalls||0)+1;daily.providers[provider]=dp;
   await env.API_USAGE_KV.put(day,JSON.stringify(daily),{expirationTtl:60*60*24*45});
  }catch(_){}
 }
@@ -138,7 +138,7 @@ async function apiUsageToday(env){
  if(!env.API_USAGE_KV)return {providers:{}};
  try{return await env.API_USAGE_KV.get("usage:day:"+new Date().toISOString().slice(0,10),"json")||{providers:{}};}catch{return {providers:{}};}
 }
-function youtubeUnitCost(endpoint){return endpoint==="search"?100:1;}
+function youtubeUnitCost(endpoint){return 1;}
 async function apiUsage(env){
  if(!env.API_USAGE_KV)return {available:false,month:monthKey(),providers:{},keys:{}};
  try{return await env.API_USAGE_KV.get("usage:"+monthKey(),"json")||{available:true,month:monthKey(),providers:{},keys:{}};}
@@ -147,7 +147,7 @@ async function apiUsage(env){
 function providerStatus(env,usage,usageToday){
  const keys=youtubeKeys(env);
  return {ok:true,month:monthKey(),providers:[
-  {id:"youtube",name:"YouTube Data API v3",configured:keys.length>0,keyCount:keys.length,mode:"official_api",estimatedUnits:usage.providers?.youtube?.estimatedUnits||0,dailyEstimatedUnits:usageToday.providers?.youtube?.estimatedUnits||0,calls:usage.providers?.youtube?.calls||0,success:usage.providers?.youtube?.success||0,errors:usage.providers?.youtube?.errors||0},
+  {id:"youtube",name:"YouTube Data API v3",configured:keys.length>0,keyCount:keys.length,mode:"official_api",estimatedUnits:usage.providers?.youtube?.estimatedUnits||0,dailyEstimatedUnits:usageToday.providers?.youtube?.estimatedUnits||0,dailySearchCalls:usageToday.providers?.youtube?.searchCalls||0,calls:usage.providers?.youtube?.calls||0,success:usage.providers?.youtube?.success||0,errors:usage.providers?.youtube?.errors||0},
   {id:"apify",name:"Apify YouTube Search",configured:!!env.APIFY_TOKEN,mode:"actor",calls:usage.providers?.apify?.calls||0,success:usage.providers?.apify?.success||0,errors:usage.providers?.apify?.errors||0},
   {id:"node",name:"node-youtube-music",configured:!!(env.NODE_YTMUSIC_API_URL&&env.NODE_YTMUSIC_API_TOKEN),mode:"external_node_service",calls:usage.providers?.node?.calls||0,success:usage.providers?.node?.success||0,errors:usage.providers?.node?.errors||0},
   {id:"ytmusic",name:"ytmusicapi",configured:!!(env.YTMUSIC_API_URL&&env.YTMUSIC_API_TOKEN),mode:"external_python_service",calls:usage.providers?.ytmusic?.calls||0,success:usage.providers?.ytmusic?.success||0,errors:usage.providers?.ytmusic?.errors||0}
@@ -210,17 +210,17 @@ async function hybridSearch(request,env){
   const target=new URL(upstream);target.searchParams.set("key",keys[index]);
   let response,parsed;
   try{response=await fetch(target,{headers:{accept:"application/json"},signal:AbortSignal.timeout(12000)});}
-  catch(error){await recordApiUsage(env,"youtube",{units:unitCost,ok:false,keyAlias,error:error.message});continue;}
+  catch(error){await recordApiUsage(env,"youtube",{units:unitCost,ok:false,keyAlias,error:error.message,method:endpoint});continue;}
   const body=await response.text();try{parsed=JSON.parse(body);}catch{parsed={error:{message:"Respons YouTube API tidak valid."}};}
   if(response.ok){
-   await recordApiUsage(env,"youtube",{units:unitCost,ok:true,keyAlias});
+   await recordApiUsage(env,"youtube",{units:unitCost,ok:true,keyAlias,method:endpoint});
    if(env.API_USAGE_KV)await env.API_USAGE_KV.put("youtube:key-index",String(index));
    const headers=cors({"content-type":"application/json; charset=utf-8","cache-control":endpoint==="search"?"public, max-age=45":"no-store"});
    return new Response(JSON.stringify(parsed),{status:200,headers});
   }
   const reason=parsed?.error?.errors?.[0]?.reason||parsed?.error?.status||"unknown";
   lastResponse=response;lastParsed=parsed;lastReason=reason;
-  await recordApiUsage(env,"youtube",{units:unitCost,ok:false,keyAlias,error:reason});
+  await recordApiUsage(env,"youtube",{units:unitCost,ok:false,keyAlias,error:reason,method:endpoint});
   const canRotate=response.status===403||response.status===429||["quotaExceeded","dailyLimitExceeded","userRateLimitExceeded","keyInvalid","forbidden"].includes(reason);
   if(!canRotate)break;
   if(env.API_USAGE_KV)await env.API_USAGE_KV.put("youtube:key-index",String((index+1)%keys.length));
