@@ -1853,7 +1853,7 @@
                 <label class="block text-xs text-gray-300">Bio<textarea id="do-profile-bio" maxlength="500" rows="3" class="mt-1 w-full rounded-xl bg-white/5 border border-white/15 px-3 py-2.5 text-sm">${esc(p.bio || "")}</textarea></label>
                 <button class="w-full rounded-xl bg-cyan-400 text-black font-black py-3 text-sm">Simpan profil</button>
               </form>
-              ${activeRole === "admin" ? `<button onclick="openDoMusicAdmin()" class="w-full mt-3 rounded-xl border border-amber-300/30 bg-amber-300/10 text-amber-200 font-bold py-3 text-sm">⚙ Buka Dashboard Admin</button>` : ""}
+              ${activeRole === "admin" ? `<button onclick="window.location.href='/admin.html'" class="w-full mt-3 rounded-xl border border-amber-300/30 bg-amber-300/10 text-amber-200 font-bold py-3 text-sm">⚙ Buka Dashboard Admin</button>` : ""}
               <button onclick="doMusicSignOut()" class="w-full mt-3 rounded-xl bg-white/10 text-white font-bold py-3 text-sm">Keluar dari akun</button>
             </section>
           </div>`;
