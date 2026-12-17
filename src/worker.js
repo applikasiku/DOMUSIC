@@ -118,7 +118,8 @@ function youtubeKeys(env){
  if(env.YOUTUBE_API_KEY&&!keys.includes(env.YOUTUBE_API_KEY.trim()))keys.push(env.YOUTUBE_API_KEY.trim());
  return keys;
 }
-function monthKey(){return new Date().toISOString().slice(0,7);}\nfunction quotaDayKey(){const p=Object.fromEntries(new Intl.DateTimeFormat("en-CA",{timeZone:"America/Los_Angeles",year:"numeric",month:"2-digit",day:"2-digit"}).formatToParts(new Date()).map(x=>[x.type,x.value]));return p.year+"-"+p.month+"-"+p.day;}
+function monthKey(){return new Date().toISOString().slice(0,7);}
+function quotaDayKey(){const p=Object.fromEntries(new Intl.DateTimeFormat("en-CA",{timeZone:"America/Los_Angeles",year:"numeric",month:"2-digit",day:"2-digit"}).formatToParts(new Date()).map(x=>[x.type,x.value]));return p.year+"-"+p.month+"-"+p.day;}
 async function recordApiUsage(env,provider,{units=0,ok=true,keyAlias=null,error=null,method=null}={}){
  if(!env.API_USAGE_KV)return;
  try{
