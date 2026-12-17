@@ -1561,6 +1561,7 @@
 
             if (currentView === 'home') {
                 const catalogSettings = window.DO_MUSIC_PUBLIC_SETTINGS?.catalog || {};
+                const appSettings = window.DO_MUSIC_PUBLIC_SETTINGS?.app || {};
                 const pageSize = Math.min(48, Math.max(8, Number(catalogSettings.pageSize) || 24));
                 const picks = songsDB.slice(0, Math.min(8, pageSize));
                 const trending = songsDB.filter(song => song.isTrending).slice(0, pageSize);
@@ -1599,8 +1600,8 @@
                         </div>
                     </section>
                     ${catalogSettings.featuredFirst === false
-                        ? row('Pilihan untuk Anda','Rekomendasi musik dari YouTube',picks) + row('Sedang tren','Video musik populer di Indonesia',featured)
-                        : row('Sedang tren','Video musik populer di Indonesia',featured) + row('Pilihan untuk Anda','Rekomendasi musik dari YouTube',picks)}
+                        ? (appSettings.recommendations === false ? '' : row('Pilihan untuk Anda','Rekomendasi musik dari YouTube',picks)) + row('Sedang tren','Video musik populer di Indonesia',featured)
+                        : row('Sedang tren','Video musik populer di Indonesia',featured) + (appSettings.recommendations === false ? '' : row('Pilihan untuk Anda','Rekomendasi musik dari YouTube',picks))}
                     ${renderDoMusicAd('home_feed')}
                     ${row('Artis dan label resmi','Jelajahi kanal musik pilihan',fresh)}
                     <section class="ytm-section">
@@ -1970,6 +1971,7 @@
       body[data-do-theme="system"] { color-scheme: dark; }
       body[data-do-mood="false"] .do-mood-chips { display: none !important; }
       body[data-do-visualizer="false"] .eq-bar { animation: none !important; opacity: .25; }
+      body[data-do-mini-player="false"] #mini-player { display: none !important; }
     </style>
     <script id="DO_MUSIC_PUBLIC_SETTINGS_V1">
     (() => {
@@ -2013,6 +2015,7 @@
           document.body.dataset.doLayout = app.layout || "grid";
           document.body.dataset.doMood = app.mood === false ? "false" : "true";
           document.body.dataset.doVisualizer = app.visualizer === false ? "false" : "true";
+          document.body.dataset.doMiniPlayer = app.miniPlayer === false ? "false" : "true";
           document.body.dataset.doRecommendations = app.recommendations === false ? "false" : "true";
           document.body.dataset.doAdsEnabled = ads.enabled === true ? "true" : "false";
           if (app.name) document.title = app.name + " — YouTube Music";
