@@ -20,6 +20,6 @@ Windows PowerShell activation: `.venv\Scripts\Activate.ps1`.
 
 Deploy this directory as a separate Python service on a Python-capable host (for example Railway) using this directory as the root directory. The service listens on the platform-provided `PORT`.
 
-After deployment, set the Cloudflare Worker variable `YTMUSIC_API_URL` to the service's base URL, for example `https://your-service.example` (no trailing slash).
+After deployment, create a long random token and set it as `SERVICE_API_TOKEN` in the Python service. Then set these Cloudflare Worker secrets/variables:\n\n- `YTMUSIC_API_URL`: the service base URL, no trailing slash.\n- `YTMUSIC_API_TOKEN`: the same random token (store as a Worker secret).
 
 No Google cookies, account login, or private credentials are required for public catalog search. This is an unofficial integration and is subject to YouTube Music availability, rate limits, and upstream changes. It provides search metadata/video IDs only; playback remains in the YouTube IFrame player.
