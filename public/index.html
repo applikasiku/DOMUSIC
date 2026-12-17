@@ -498,7 +498,7 @@
                     height: '100%', width: '100%', videoId: '',
                     playerVars: { autoplay: 0, controls: 1, playsinline: 1, rel: 0, modestbranding: 1, enablejsapi: 1, origin: window.location.origin },
                     events: {
-                        onReady: () => { ytReady = true; updatePlayerUI(); if (document.getElementById('full-video-stage') && playerDisplayMode === 'video') mountYouTubeFrame('full-video-frame'); },
+                        onReady: () => { ytReady = true; updatePlayerUI(); if (document.getElementById('full-video-stage')) mountYouTubeFrame(playerDisplayMode === 'video' ? 'full-video-frame' : 'full-music-youtube-frame'); },
                         onStateChange: event => {
                             if (event.data === YT.PlayerState.PLAYING) { isPlaying = true; updatePlayerUI(); updateMediaSession(); if (currentSong && typeof window.doMusicRecordPlay === 'function') window.doMusicRecordPlay(currentSong); }
                             else if (event.data === YT.PlayerState.PAUSED) { isPlaying = false; updatePlayerUI(); updateMediaSession(); }
@@ -1336,7 +1336,10 @@
                     if (stage) stage.innerHTML = '<div class="w-full h-full flex items-center justify-center text-xs text-gray-400">Pemutar YouTube sedang disiapkan…</div>';
                 }
             } else {
-                mountYouTubeFrame('youtube-player-home-mount');
+                if (!mountYouTubeFrame('full-music-youtube-frame')) {
+                    const stage = document.getElementById('full-music-youtube-frame');
+                    if (stage) stage.innerHTML = '<div class="w-full h-full flex items-center justify-center text-xs text-gray-400">Menyiapkan pemutar YouTube…</div>';
+                }
             }
         }
 
@@ -1365,8 +1368,12 @@
 
                     <div class="max-w-md w-full mx-auto my-auto">
                         <div id="full-music-stage" class="w-full">
-                            <div class="w-full aspect-square max-h-[48vh] rounded-3xl overflow-hidden shadow-2xl border border-white/10 bg-zinc-900 mb-6">
+                            <div class="w-full aspect-square max-h-[42vh] rounded-3xl overflow-hidden shadow-2xl border border-white/10 bg-zinc-900 mb-4">
                                 <img src="${currentSong.cover || BRAND_LOGO_URL}" onerror="handleImgError(this, '${currentSong.id}', '${String(currentSong.title || '').replace(/'/g, '')}', '${String(currentSong.artist || '').replace(/'/g, '')}')" alt="Cover lagu" class="w-full h-full object-cover">
+                            </div>
+                            <div class="flex flex-col items-center gap-1 mb-2">
+                                <span class="text-[10px] uppercase tracking-widest text-gray-500 font-bold">YouTube Player</span>
+                                <div id="full-music-youtube-frame" class="w-[200px] h-[200px] rounded-xl overflow-hidden bg-black border border-white/10 shadow-lg"></div>
                             </div>
                         </div>
                         <div id="full-video-stage" class="hidden w-full aspect-video rounded-2xl overflow-hidden shadow-2xl border border-white/15 bg-black mb-6">
